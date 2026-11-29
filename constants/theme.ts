@@ -1,0 +1,21 @@
+export const HunterTheme = {
+  bg: '#0a0e17',
+  panel: '#121a2e',
+  panelBorder: '#1e3a5f',
+  accent: '#5b8def',
+  accentGlow: '#3d6ef5',
+  xp: '#7c4dff',
+  success: '#00e676',
+  warning: '#ffab00',
+  danger: '#ff5252',
+  text: '#e8edf7',
+  textMuted: '#8b9cb8',
+  rank: {
+    E: '#9e9e9e',
+    D: '#4caf50',
+    C: '#2196f3',
+    B: '#9c27b0',
+    A: '#ff5722',
+    S: '#ffd700',
+  },
+};
