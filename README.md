@@ -17,6 +17,11 @@ Pre-built APKs are **not** checked into this repo (see `.gitignore`). Either:
 
 On device: allow install from unknown sources if prompted → open **Hunter Rise** → Profile → **Sync Health Connect** → in Fitbit, share Steps / Heart Rate / Sleep to **Health Connect**.
 
+### Download APK from GitHub Actions (no local Java needed)
+
+1. Open [Actions](https://github.com/veedragon11ai/hunter-rise/actions) → **Build Android APK** → **Run workflow**.
+2. When the run finishes, download artifact **hunter-rise-personal** (`app-release.apk`) and sideload to your S25.
+
 ## Health Connect setup (S25)
 
 1. Install [Health Connect](https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata) if missing.
