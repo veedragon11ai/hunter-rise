@@ -38,6 +38,8 @@ npx expo run:android
 
 ## Build release APK (Windows)
 
+**Path length:** If the project lives under `OneDrive\...\Desktop\GitHub\...`, CMake may fail with paths longer than 260 characters. Prefer the [GitHub Actions APK](#download-apk-from-github-actions-no-local-java-needed), or clone the repo to a short path such as `C:\dev\hunter-rise`, or run `subst H: .` from the project root and build from `H:\android`.
+
 ```bash
 npx expo prebuild --platform android
 cd android
