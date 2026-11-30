@@ -2,12 +2,13 @@
 
 Solo-leveling style **offline** fitness RPG for Android (e.g. Galaxy S25). Optional Fitbit via **Health Connect** — no accounts, no cloud, no runtime network.
 
-## Five tabs
+## Six tabs
 
 | Tab | Purpose |
 |---|---|
 | **System** | Rank badge, XP bar, STR/CON/END/INT/STA stats, daily quest board, streak penalties (cosmetic) |
 | **Train** | Category tap-to-log (calisthenics, MMA, cardio, flexibility, gym, hair_support) + GPS runs |
+| **Stats** | Cuff-style vitals: step ring, sleep/active goals, HR, 7-day trends, optional Fitbit via Health Connect |
 | **Quests** | Goal-driven daily quests + weekly raids |
 | **Arsenal** | Searchable exercise library, hair-support checklist, **custom gym routines** (SQLite) |
 | **Hunter** | Pick goal (fat loss, muscle, endurance, hair health, MMA, general), HC sync, achievements, export |
@@ -24,22 +25,19 @@ Health sync and default targets borrow read-only patterns from [srineere/cuff](h
 
 ## Typography & theme
 
-Bundled **Bebas Neue** headlines + **Montserrat** body via `expo-font`. Dark panels, glow accents, rank colors in `constants/theme.ts`.
+**Bebas Neue** headlines, **Montserrat** body, **Rajdhani** stat numbers, **Orbitron** HR readouts (`constants/typography.ts`). Dark glow panels in `constants/theme.ts`.
 
 ## Install (release APK)
 
-Pre-built APKs are not in git. Use GitHub Actions or build locally.
+**Latest:** [Release v2.2.0](https://github.com/veedragon11ai/hunter-rise/releases/latest) → download `hunter-rise-personal.apk` (Stats tab + crest icon). Uninstall older builds if the update fails.
 
-### Download from Actions
-
-1. [Actions](https://github.com/veedragon11ai/hunter-rise/actions) → **Build Android APK** → **Run workflow**
-2. Download artifact **hunter-rise-personal** (`app-release.apk`)
+Or build from [Actions](https://github.com/veedragon11ai/hunter-rise/actions) artifact **hunter-rise-personal**.
 
 ### Health Connect (optional)
 
 1. Install [Health Connect](https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata)
 2. Fitbit → Health Connect → Steps, Heart Rate, Sleep
-3. Hunter → **Sync Health Connect**
+3. **Stats** or **Hunter** → **Sync Health Connect**
 
 ## Develop
 
