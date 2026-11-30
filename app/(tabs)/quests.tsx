@@ -29,7 +29,7 @@ export default function QuestsScreen() {
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
       <Text style={styles.heading}>Daily quests</Text>
-      <Text style={styles.sub}>Set by your hunter goal — all progress stays on-device.</Text>
+      <Text style={styles.sub}>Guild orders for your build — claim XP when the bar hits.</Text>
       {dailyQuests.map((q) => {
         const v = progress(q.metric, false);
         const done = v >= q.target;
@@ -51,7 +51,7 @@ export default function QuestsScreen() {
         );
       })}
 
-      <Text style={[styles.heading, { marginTop: 16 }]}>Weekly raids</Text>
+      <Text style={[styles.heading, { marginTop: 16 }]}>Weekly raids 🏰</Text>
       {weeklyQuests.map((q) => {
         const v = progress(q.metric, true);
         const done = v >= q.target;

@@ -10,6 +10,14 @@ export const HunterTheme = {
   danger: '#ff5252',
   text: '#e8edf7',
   textMuted: '#8b9cb8',
+  chip: {
+    calisthenics: '#5b8def',
+    mma: '#ff5722',
+    cardio: '#00e676',
+    flexibility: '#9c27b0',
+    gym: '#ffab00',
+    hair_support: '#26c6da',
+  },
   rank: {
     E: '#9e9e9e',
     D: '#4caf50',

@@ -1,5 +1,11 @@
+import {
+  Orbitron_700Bold,
+} from '@expo-google-fonts/orbitron';
+import {
+  Rajdhani_600SemiBold,
+} from '@expo-google-fonts/rajdhani';
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
@@ -25,6 +31,8 @@ export default function RootLayout() {
     BebasNeue: require('../assets/fonts/BebasNeue-Regular.ttf'),
     Montserrat: require('../assets/fonts/Montserrat-Regular.ttf'),
     MontserratBold: require('../assets/fonts/Montserrat-Bold.ttf'),
+    Orbitron_700Bold,
+    Rajdhani_600SemiBold,
   });
 
   // Expo Router uses Error Boundaries to catch errors in the navigation tree.

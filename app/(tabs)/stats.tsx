@@ -1,0 +1,328 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { BouncyPress } from '@/components/hunter/BouncyPress';
+import { GoalBar, StepRing } from '@/components/hunter/GoalBar';
+import { MiniTrend } from '@/components/hunter/MiniTrend';
+import { Panel } from '@/components/hunter/Panel';
+import { Fonts, Type } from '@/constants/typography';
+import { HunterTheme } from '@/constants/theme';
+import { DEFAULT_HEALTH_GOALS } from '@/lib/cuffHealth';
+import {
+  activeMinutesWeek,
+  getLastHealthSync,
+  getWearableHistory7Days,
+  upsertWearable,
+  type WearableDay,
+} from '@/lib/db';
+import { todayKey } from '@/lib/gameEngine';
+import { syncFromHealthConnect } from '@/lib/healthConnect';
+import { usePlayer } from '@/lib/usePlayer';
+
+function formatSync(iso: string | null): string {
+  if (!iso) return 'Never synced on this device';
+  try {
+    const d = new Date(iso);
+    return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  } catch {
+    return iso;
+  }
+}
+
+function sleepHours(min: number): string {
+  if (!min) return '—';
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h}h ${m}m` : `${h}h`;
+}
+
+export default function StatsScreen() {
+  const { wearable, refresh, ready } = usePlayer();
+  const [history, setHistory] = useState<WearableDay[]>([]);
+  const [lastSync, setLastSync] = useState<string | null>(null);
+  const [syncMsg, setSyncMsg] = useState('');
+  const [syncing, setSyncing] = useState(false);
+  const [weekActive, setWeekActive] = useState(0);
+  const [manualSteps, setManualSteps] = useState('');
+  const [manualSleep, setManualSleep] = useState('');
+  const [manualHr, setManualHr] = useState('');
+  const [manualActive, setManualActive] = useState('');
+
+  const loadHistory = useCallback(async () => {
+    setHistory(await getWearableHistory7Days());
+    setLastSync(await getLastHealthSync());
+    setWeekActive(await activeMinutesWeek());
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    loadHistory();
+  }, [refresh, loadHistory]);
+
+  const steps = wearable?.steps ?? 0;
+  const sleepMin = wearable?.sleepMin ?? 0;
+  const restingHr = wearable?.restingHr ?? 0;
+  const activeMin = wearable?.activeMin ?? 0;
+  const source = wearable?.source ?? 'none';
+  const sleepGoalH = DEFAULT_HEALTH_GOALS.sleepMinutes / 60;
+
+  async function onSync() {
+    setSyncing(true);
+    setSyncMsg('');
+    const res = await syncFromHealthConnect();
+    setSyncMsg(res.message);
+    setSyncing(false);
+    await refresh();
+    await loadHistory();
+    setLastSync(await getLastHealthSync());
+  }
+
+  async function saveManual() {
+    const stepsN = manualSteps ? Number(manualSteps) : steps;
+    const sleepN = manualSleep ? Math.round(Number(manualSleep) * 60) : sleepMin;
+    const hrN = manualHr ? Number(manualHr) : restingHr;
+    const activeN = manualActive ? Number(manualActive) : activeMin;
+    if (!Number.isFinite(stepsN)) return;
+
+    await upsertWearable({
+      date: todayKey(),
+      steps: stepsN,
+      restingHr: Number.isFinite(hrN) ? hrN : 0,
+      sleepMin: Number.isFinite(sleepN) ? sleepN : 0,
+      activeMin: Number.isFinite(activeN) ? activeN : 0,
+      source: 'manual',
+    });
+    setManualSteps('');
+    setManualSleep('');
+    setManualHr('');
+    setManualActive('');
+    setSyncMsg('Manual vitals logged — no cloud upload.');
+    await refresh();
+    await loadHistory();
+  }
+
+  if (!ready) {
+    return (
+      <View style={styles.root}>
+        <ActivityIndicator color={HunterTheme.accent} />
+        <Text style={styles.loading}>Reading your hunter vitals…</Text>
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView style={styles.root} contentContainerStyle={styles.content}>
+      <Text style={Type.screenTitle}>STATS</Text>
+      <Text style={Type.sectionFlair}>Cuff-inspired readout · 100% on-device · Fitbit via Health Connect</Text>
+
+      <Panel glow="accent">
+        <View style={styles.syncRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.syncTitle}>Vitality sync</Text>
+            <Text style={Type.caption}>Last sync: {formatSync(lastSync)}</Text>
+            <Text style={Type.caption}>
+              Source today: {source === 'health_connect' ? 'Health Connect' : source === 'manual' ? 'Manual' : '—'}
+            </Text>
+          </View>
+          <BouncyPress style={styles.syncBtn} onPress={onSync} disabled={syncing}>
+            {syncing ? (
+              <ActivityIndicator color="#fff" size="small" />
+            ) : (
+              <Text style={styles.syncBtnText}>Sync</Text>
+            )}
+          </BouncyPress>
+        </View>
+        {syncMsg ? <Text style={styles.syncMsg}>{syncMsg}</Text> : null}
+        <Text style={styles.fitbitHint}>
+          Fitbit app → Settings → Health Connect → allow Steps, HR, Sleep → tap Sync here.
+        </Text>
+      </Panel>
+
+      <Text style={Type.section}>Today&apos;s hunt</Text>
+      <Panel glow="C">
+        <StepRing steps={steps} goal={DEFAULT_HEALTH_GOALS.steps} />
+        <GoalBar
+          label="Steps"
+          emoji="👣"
+          value={steps}
+          goal={DEFAULT_HEALTH_GOALS.steps}
+          unit=""
+          accent={HunterTheme.success}
+        />
+        <GoalBar
+          label="Sleep"
+          emoji="🌙"
+          value={Math.round(sleepMin / 60 * 10) / 10}
+          goal={sleepGoalH}
+          unit="h"
+          accent="#7c4dff"
+        />
+        <GoalBar
+          label="Active minutes"
+          emoji="⚡"
+          value={activeMin}
+          goal={30}
+          unit="min"
+          accent={HunterTheme.warning}
+        />
+        <View style={styles.hrRow}>
+          <HrTile label="Resting HR" value={restingHr ? `${restingHr}` : '—'} unit="bpm" />
+          <HrTile
+            label="Zone-2 hint"
+            value={activeMin > 0 ? `${activeMin}` : restingHr ? 'low' : '—'}
+            unit={activeMin > 0 ? 'min est.' : ''}
+            sub="From HC samples"
+          />
+        </View>
+        <Text style={Type.caption}>
+          Weekly active stack: {weekActive} min (goal {DEFAULT_HEALTH_GOALS.activeMinutesWeek} min / 7d)
+        </Text>
+      </Panel>
+
+      <Text style={Type.section}>7-day trail</Text>
+      <Panel>
+        <MiniTrend
+          label="Steps"
+          days={history}
+          valueKey="steps"
+          goal={DEFAULT_HEALTH_GOALS.steps}
+          formatValue={(n) => n.toLocaleString()}
+        />
+        <MiniTrend
+          label="Sleep (min)"
+          days={history}
+          valueKey="sleepMin"
+          goal={DEFAULT_HEALTH_GOALS.sleepMinutes}
+          formatValue={(n) => sleepHours(n)}
+        />
+        <MiniTrend
+          label="Active min"
+          days={history}
+          valueKey="activeMin"
+          goal={30}
+        />
+      </Panel>
+
+      <Text style={Type.section}>Manual fallback</Text>
+      <Panel glow="D">
+        <Text style={Type.caption}>No watch? Type values — stored in SQLite only.</Text>
+        <View style={styles.inputRow}>
+          <Field placeholder="Steps" value={manualSteps} onChange={setManualSteps} />
+          <Field placeholder="Sleep (hrs)" value={manualSleep} onChange={setManualSleep} keyboard="decimal-pad" />
+        </View>
+        <View style={styles.inputRow}>
+          <Field placeholder="Resting HR" value={manualHr} onChange={setManualHr} />
+          <Field placeholder="Active min" value={manualActive} onChange={setManualActive} />
+        </View>
+        <BouncyPress style={styles.saveBtn} onPress={saveManual}>
+          <Text style={styles.saveBtnText}>Log vitals</Text>
+        </BouncyPress>
+        <Text style={styles.snapshot}>
+          Snapshot: {steps.toLocaleString()} steps · {sleepHours(sleepMin)} sleep · HR {restingHr || '—'}
+        </Text>
+      </Panel>
+    </ScrollView>
+  );
+}
+
+function HrTile({
+  label,
+  value,
+  unit,
+  sub,
+}: {
+  label: string;
+  value: string;
+  unit: string;
+  sub?: string;
+}) {
+  return (
+    <View style={styles.hrTile}>
+      <Text style={Type.statLabel}>{label}</Text>
+      <Text style={styles.hrValue}>
+        {value}
+        {unit ? <Text style={styles.hrUnit}> {unit}</Text> : null}
+      </Text>
+      {sub ? <Text style={Type.caption}>{sub}</Text> : null}
+    </View>
+  );
+}
+
+function Field({
+  placeholder,
+  value,
+  onChange,
+  keyboard = 'number-pad',
+}: {
+  placeholder: string;
+  value: string;
+  onChange: (v: string) => void;
+  keyboard?: 'number-pad' | 'decimal-pad';
+}) {
+  return (
+    <TextInput
+      style={styles.input}
+      placeholder={placeholder}
+      placeholderTextColor={HunterTheme.textMuted}
+      keyboardType={keyboard}
+      value={value}
+      onChangeText={onChange}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: HunterTheme.bg },
+  content: { padding: 16, paddingBottom: 48 },
+  loading: { color: HunterTheme.textMuted, marginTop: 12, fontFamily: Fonts.body, textAlign: 'center' },
+  syncRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  syncTitle: { fontFamily: Fonts.headline, fontSize: 20, color: HunterTheme.text, letterSpacing: 1 },
+  syncBtn: {
+    backgroundColor: HunterTheme.accentGlow,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: 10,
+    minWidth: 88,
+    alignItems: 'center',
+  },
+  syncBtnText: { color: '#fff', fontFamily: Fonts.bodyBold, fontSize: 15 },
+  syncMsg: { color: HunterTheme.success, fontFamily: Fonts.body, fontSize: 12, marginTop: 10, lineHeight: 18 },
+  fitbitHint: { ...Type.caption, marginTop: 10 },
+  hrRow: { flexDirection: 'row', gap: 10, marginTop: 8, marginBottom: 6 },
+  hrTile: {
+    flex: 1,
+    backgroundColor: '#0c1220',
+    borderRadius: 10,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: HunterTheme.panelBorder,
+  },
+  hrValue: { fontFamily: Fonts.digital, fontSize: 26, color: HunterTheme.accent, marginTop: 4 },
+  hrUnit: { fontFamily: Fonts.body, fontSize: 12, color: HunterTheme.textMuted },
+  inputRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  input: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: HunterTheme.panelBorder,
+    borderRadius: 10,
+    padding: 10,
+    color: HunterTheme.text,
+    fontFamily: Fonts.body,
+    backgroundColor: '#0c1220',
+  },
+  saveBtn: {
+    marginTop: 12,
+    backgroundColor: HunterTheme.xp,
+    paddingVertical: 14,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  saveBtnText: { color: '#fff', fontFamily: Fonts.bodyBold, fontSize: 15 },
+  snapshot: { ...Type.caption, marginTop: 10, textAlign: 'center' },
+});

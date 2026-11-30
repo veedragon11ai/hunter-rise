@@ -116,7 +116,7 @@ export default function HunterScreen() {
           Today: {wearable?.steps ?? 0} steps · {wearable?.sleepMin ?? 0} min sleep · HR {wearable?.restingHr ?? '—'}
         </Text>
         <Text style={styles.hint}>
-          Inspired by cuff Health tab patterns (read-only HC). Fitbit → Health Connect → Sync here.
+          Full cuff-style dashboard lives on the Stats tab. Fitbit → Health Connect → Sync here or there.
         </Text>
         <TouchableOpacity style={styles.primary} onPress={onSync}>
           <Text style={styles.primaryText}>Sync Health Connect</Text>

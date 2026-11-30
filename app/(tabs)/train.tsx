@@ -97,18 +97,24 @@ export default function TrainScreen() {
         <>
           <Text style={styles.hint}>Goal focus: {emphasis.size} categories prioritized for your hunter class.</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catScroll}>
-            {CATEGORIES.map((c) => (
-              <TouchableOpacity
-                key={c}
-                style={[
-                  styles.catChip,
-                  category === c && styles.catChipActive,
-                  emphasis.has(c) && styles.catEmphasis,
-                ]}
-                onPress={() => setCategory(c)}>
-                <Text style={[styles.catText, category === c && { color: '#fff' }]}>{CATEGORY_LABELS[c]}</Text>
-              </TouchableOpacity>
-            ))}
+            {CATEGORIES.map((c) => {
+              const chipColor = HunterTheme.chip[c];
+              return (
+                <TouchableOpacity
+                  key={c}
+                  style={[
+                    styles.catChip,
+                    { borderColor: chipColor },
+                    category === c && { backgroundColor: chipColor },
+                    emphasis.has(c) && styles.catEmphasis,
+                  ]}
+                  onPress={() => setCategory(c)}>
+                  <Text style={[styles.catText, category === c && { color: '#0a0e17' }]}>
+                    {CATEGORY_LABELS[c]}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
           <Panel>
             {exercises.map((e) => (
@@ -185,8 +191,7 @@ const styles = StyleSheet.create({
     borderColor: HunterTheme.panelBorder,
     marginRight: 8,
   },
-  catChipActive: { backgroundColor: HunterTheme.accentGlow },
-  catEmphasis: { borderColor: HunterTheme.success },
+  catEmphasis: { borderWidth: 2, shadowColor: HunterTheme.success, shadowOpacity: 0.35, shadowRadius: 6 },
   catText: { color: HunterTheme.textMuted, fontSize: 12, fontFamily: Fonts.bodyBold },
   runStat: { color: HunterTheme.text, fontSize: 40, fontFamily: Fonts.headline, textAlign: 'center' },
   runMeta: { color: HunterTheme.textMuted, textAlign: 'center', marginBottom: 16, fontFamily: Fonts.body },

@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { DEFAULT_HEALTH_GOALS, estimateZone2Minutes } from './cuffHealth';
-import { upsertWearable, type WearableDay } from './db';
+import { setLastHealthSync, upsertWearable, type WearableDay } from './db';
 import { todayKey } from './gameEngine';
 
 export type HealthSyncResult = {
@@ -99,6 +99,7 @@ export async function syncFromHealthConnect(): Promise<HealthSyncResult> {
       source: 'health_connect',
     };
     await upsertWearable(day);
+    await setLastHealthSync(new Date().toISOString());
 
     const goal = DEFAULT_HEALTH_GOALS.steps;
     const hit = steps >= goal ? 'Goal met' : `${goal - steps} steps to cuff-style goal`;

@@ -41,7 +41,7 @@ export default function SystemScreen() {
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
       <Text style={styles.title}>HUNTER RISE</Text>
-      <Text style={styles.sub}>Solo-leveling mode · offline · zero telemetry</Text>
+      <Text style={styles.sub}>Your system is awake · no servers · pure grind ⚔</Text>
 
       <View style={styles.badgeRow}>
         <RankBadge rank={rank} className={className} />
@@ -53,7 +53,7 @@ export default function SystemScreen() {
         </Panel>
       ) : null}
 
-      <Panel>
+      <Panel glow={rank as 'E' | 'D' | 'C' | 'B' | 'A' | 'S'}>
         <XpBar level={level} xpInLevel={xpInLevel} xpNeeded={xpNeeded} rank={rank} />
         <View style={styles.statRow}>
           <Stat label="XP" value={String(totalXp)} />
@@ -67,7 +67,7 @@ export default function SystemScreen() {
         <StatGrid stats={stats} />
       </Panel>
 
-      <Text style={styles.section}>Daily quest board</Text>
+      <Text style={styles.section}>Daily quest board 🔔</Text>
       {dailyQuests.map((q) => {
         const v =
           q.metric === 'steps'

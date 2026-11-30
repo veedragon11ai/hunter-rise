@@ -346,6 +346,68 @@ export async function getWearable(date: string): Promise<WearableDay | null> {
   };
 }
 
+function addDays(isoDate: string, delta: number): string {
+  const d = new Date(isoDate + 'T12:00:00');
+  d.setDate(d.getDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Last 7 calendar days (today included), zero-filled from local DB only. */
+export async function getWearableHistory7Days(): Promise<WearableDay[]> {
+  const database = await getDb();
+  const today = new Date().toISOString().slice(0, 10);
+  const start = addDays(today, -6);
+  const rows = await database.getAllAsync<{
+    date: string;
+    steps: number;
+    resting_hr: number;
+    sleep_min: number;
+    active_min: number;
+    source: string;
+  }>(
+    `SELECT date, steps, resting_hr, sleep_min, active_min, source FROM wearable
+     WHERE date >= ? AND date <= ? ORDER BY date ASC`,
+    start,
+    today
+  );
+  const byDate = new Map(rows.map((r) => [r.date, r]));
+  const out: WearableDay[] = [];
+  for (let i = 0; i < 7; i++) {
+    const date = addDays(start, i);
+    const r = byDate.get(date);
+    out.push(
+      r
+        ? {
+            date: r.date,
+            steps: r.steps,
+            restingHr: r.resting_hr,
+            sleepMin: r.sleep_min,
+            activeMin: r.active_min,
+            source: r.source,
+          }
+        : { date, steps: 0, restingHr: 0, sleepMin: 0, activeMin: 0, source: 'none' }
+    );
+  }
+  return out;
+}
+
+export async function getLastHealthSync(): Promise<string | null> {
+  return getMeta('last_health_sync');
+}
+
+export async function setLastHealthSync(iso: string): Promise<void> {
+  await setMeta('last_health_sync', iso);
+}
+
+/** Sum active minutes over rolling 7 days (wearable table). */
+export async function activeMinutesWeek(): Promise<number> {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{ total: number }>(
+    `SELECT COALESCE(SUM(active_min), 0) as total FROM wearable WHERE date >= date('now', '-7 days')`
+  );
+  return row?.total ?? 0;
+}
+
 export async function logRun(distanceKm: number, durationSec: number, notes = ''): Promise<void> {
   const database = await getDb();
   const date = new Date().toISOString().slice(0, 10);

@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Fonts } from '@/constants/typography';
 import { HunterTheme } from '@/constants/theme';
 
@@ -14,19 +16,32 @@ export function XpBar({
   rank: string;
 }) {
   const pct = Math.min(1, xpInLevel / xpNeeded);
+  const width = useSharedValue(0);
+  const [trackW, setTrackW] = useState(0);
+
+  useEffect(() => {
+    width.value = withSpring(pct, { damping: 16, stiffness: 120 });
+  }, [pct, width]);
+
+  const fillStyle = useAnimatedStyle(() => ({
+    width: trackW > 0 ? width.value * trackW : 0,
+  }));
+
+  const rankColor = HunterTheme.rank[rank as keyof typeof HunterTheme.rank] ?? HunterTheme.text;
+
   return (
     <View>
       <View style={styles.row}>
         <Text style={styles.level}>LV {level}</Text>
-        <Text style={[styles.rank, { color: HunterTheme.rank[rank as keyof typeof HunterTheme.rank] ?? HunterTheme.text }]}>
-          {rank}-RANK
-        </Text>
+        <Text style={[styles.rank, { color: rankColor }]}>{rank}-RANK</Text>
       </View>
-      <View style={styles.track}>
-        <View style={[styles.fill, { width: `${pct * 100}%` }]} />
+      <View style={styles.track} onLayout={(e) => setTrackW(e.nativeEvent.layout.width)}>
+        <Animated.View style={[styles.fill, fillStyle]}>
+          <View style={styles.fillShine} />
+        </Animated.View>
       </View>
       <Text style={styles.caption}>
-        {xpInLevel} / {xpNeeded} XP
+        {xpInLevel} / {xpNeeded} XP · keep the streak alive ✦
       </Text>
     </View>
   );
@@ -49,7 +64,16 @@ const styles = StyleSheet.create({
     backgroundColor: HunterTheme.xp,
     shadowColor: HunterTheme.xp,
     shadowOpacity: 0.9,
-    shadowRadius: 6,
+    shadowRadius: 8,
+    overflow: 'hidden',
   },
-  caption: { color: HunterTheme.textMuted, fontSize: 12, marginTop: 4 },
+  fillShine: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: 24,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+  },
+  caption: { color: HunterTheme.textMuted, fontSize: 12, marginTop: 4, fontFamily: Fonts.body },
 });
