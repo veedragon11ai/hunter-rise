@@ -17,6 +17,15 @@ export type WearableDay = {
   source: string;
 };
 
+export type WearableExtra = {
+  date: string;
+  calories: number;
+  distanceM: number;
+  avgHr: number;
+  maxHr: number;
+  minHr: number;
+};
+
 let db: SQLite.SQLiteDatabase | null = null;
 
 export async function getDb(): Promise<SQLite.SQLiteDatabase> {
@@ -85,6 +94,27 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
       achievement_id TEXT PRIMARY KEY,
       unlocked_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+    CREATE TABLE IF NOT EXISTS wearable_hourly (
+      date TEXT NOT NULL,
+      hour INTEGER NOT NULL,
+      steps INTEGER DEFAULT 0,
+      PRIMARY KEY (date, hour)
+    );
+    CREATE TABLE IF NOT EXISTS wearable_daily_extra (
+      date TEXT PRIMARY KEY,
+      calories INTEGER DEFAULT 0,
+      distance_m REAL DEFAULT 0,
+      avg_hr INTEGER DEFAULT 0,
+      max_hr INTEGER DEFAULT 0,
+      min_hr INTEGER DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS hr_samples (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      date TEXT NOT NULL,
+      recorded_at TEXT NOT NULL,
+      bpm INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_hr_samples_date ON hr_samples(date);
   `);
   const row = await db.getFirstAsync<{ value: string }>(
     `SELECT value FROM meta WHERE key = 'total_xp'`
@@ -406,6 +436,150 @@ export async function activeMinutesWeek(): Promise<number> {
     `SELECT COALESCE(SUM(active_min), 0) as total FROM wearable WHERE date >= date('now', '-7 days')`
   );
   return row?.total ?? 0;
+}
+
+export async function clearHrSamplesForDate(date: string): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(`DELETE FROM hr_samples WHERE date = ?`, date);
+}
+
+export async function insertHrSamples(date: string, samples: { recordedAt: string; bpm: number }[]): Promise<void> {
+  const database = await getDb();
+  await clearHrSamplesForDate(date);
+  for (const s of samples) {
+    await database.runAsync(
+      `INSERT INTO hr_samples (date, recorded_at, bpm) VALUES (?, ?, ?)`,
+      date,
+      s.recordedAt,
+      s.bpm
+    );
+  }
+}
+
+export async function getHrSamplesForDate(date: string): Promise<{ recordedAt: string; bpm: number }[]> {
+  const database = await getDb();
+  const rows = await database.getAllAsync<{ recorded_at: string; bpm: number }>(
+    `SELECT recorded_at, bpm FROM hr_samples WHERE date = ? ORDER BY recorded_at ASC`,
+    date
+  );
+  return rows.map((r) => ({ recordedAt: r.recorded_at, bpm: r.bpm }));
+}
+
+export async function upsertHourlySteps(
+  date: string,
+  hourly: { hour: number; steps: number }[]
+): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(`DELETE FROM wearable_hourly WHERE date = ?`, date);
+  for (const h of hourly) {
+    await database.runAsync(
+      `INSERT INTO wearable_hourly (date, hour, steps) VALUES (?, ?, ?)`,
+      date,
+      h.hour,
+      h.steps
+    );
+  }
+}
+
+export async function getHourlyStepsForDate(date: string): Promise<number[]> {
+  const database = await getDb();
+  const rows = await database.getAllAsync<{ hour: number; steps: number }>(
+    `SELECT hour, steps FROM wearable_hourly WHERE date = ? ORDER BY hour ASC`,
+    date
+  );
+  const arr = new Array(24).fill(0);
+  for (const r of rows) {
+    if (r.hour >= 0 && r.hour < 24) arr[r.hour] = r.steps;
+  }
+  return arr;
+}
+
+export async function upsertWearableExtra(extra: WearableExtra): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(
+    `INSERT INTO wearable_daily_extra (date, calories, distance_m, avg_hr, max_hr, min_hr)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(date) DO UPDATE SET
+       calories = excluded.calories,
+       distance_m = excluded.distance_m,
+       avg_hr = excluded.avg_hr,
+       max_hr = excluded.max_hr,
+       min_hr = excluded.min_hr`,
+    extra.date,
+    extra.calories,
+    extra.distanceM,
+    extra.avgHr,
+    extra.maxHr,
+    extra.minHr
+  );
+}
+
+export async function getWearableExtra(date: string): Promise<WearableExtra | null> {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{
+    date: string;
+    calories: number;
+    distance_m: number;
+    avg_hr: number;
+    max_hr: number;
+    min_hr: number;
+  }>(`SELECT * FROM wearable_daily_extra WHERE date = ?`, date);
+  if (!row) return null;
+  return {
+    date: row.date,
+    calories: row.calories,
+    distanceM: row.distance_m,
+    avgHr: row.avg_hr,
+    maxHr: row.max_hr,
+    minHr: row.min_hr,
+  };
+}
+
+/** 30-day history (today included) for Grafana-style trend panels. */
+export async function getWearableHistory30Days(): Promise<WearableDay[]> {
+  const database = await getDb();
+  const today = new Date().toISOString().slice(0, 10);
+  const start = addDays(today, -29);
+  const rows = await database.getAllAsync<{
+    date: string;
+    steps: number;
+    resting_hr: number;
+    sleep_min: number;
+    active_min: number;
+    source: string;
+  }>(
+    `SELECT date, steps, resting_hr, sleep_min, active_min, source FROM wearable
+     WHERE date >= ? AND date <= ? ORDER BY date ASC`,
+    start,
+    today
+  );
+  const byDate = new Map(rows.map((r) => [r.date, r]));
+  const out: WearableDay[] = [];
+  for (let i = 0; i < 30; i++) {
+    const date = addDays(start, i);
+    const r = byDate.get(date);
+    out.push(
+      r
+        ? {
+            date: r.date,
+            steps: r.steps,
+            restingHr: r.resting_hr,
+            sleepMin: r.sleep_min,
+            activeMin: r.active_min,
+            source: r.source,
+          }
+        : { date, steps: 0, restingHr: 0, sleepMin: 0, activeMin: 0, source: 'none' }
+    );
+  }
+  return out;
+}
+
+export async function avgStepsLast7(): Promise<number> {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{ avg: number }>(
+    `SELECT COALESCE(AVG(steps), 0) as avg FROM wearable WHERE date >= date('now', '-7 days')`
+  );
+  return Math.round(row?.avg ?? 0);
 }
 
 export async function logRun(distanceKm: number, durationSec: number, notes = ''): Promise<void> {

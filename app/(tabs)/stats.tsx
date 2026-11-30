@@ -9,17 +9,26 @@ import {
 } from 'react-native';
 import { BouncyPress } from '@/components/hunter/BouncyPress';
 import { GoalBar, StepRing } from '@/components/hunter/GoalBar';
+import { GrafanaStatGrid } from '@/components/hunter/GrafanaStatGrid';
+import { HrSparkline } from '@/components/hunter/HrSparkline';
 import { MiniTrend } from '@/components/hunter/MiniTrend';
 import { Panel } from '@/components/hunter/Panel';
+import { StepHeatmap } from '@/components/hunter/StepHeatmap';
 import { Fonts, Type } from '@/constants/typography';
 import { HunterTheme } from '@/constants/theme';
 import { DEFAULT_HEALTH_GOALS } from '@/lib/cuffHealth';
 import {
   activeMinutesWeek,
+  avgStepsLast7,
+  getHourlyStepsForDate,
+  getHrSamplesForDate,
   getLastHealthSync,
+  getWearableExtra,
+  getWearableHistory30Days,
   getWearableHistory7Days,
   upsertWearable,
   type WearableDay,
+  type WearableExtra,
 } from '@/lib/db';
 import { todayKey } from '@/lib/gameEngine';
 import { syncFromHealthConnect } from '@/lib/healthConnect';
@@ -49,15 +58,27 @@ export default function StatsScreen() {
   const [syncMsg, setSyncMsg] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [weekActive, setWeekActive] = useState(0);
+  const [hourly, setHourly] = useState<number[]>(new Array(24).fill(0));
+  const [hrSamples, setHrSamples] = useState<{ bpm: number }[]>([]);
+  const [extra, setExtra] = useState<WearableExtra | null>(null);
+  const [history30, setHistory30] = useState<WearableDay[]>([]);
+  const [avg7Steps, setAvg7Steps] = useState(0);
   const [manualSteps, setManualSteps] = useState('');
   const [manualSleep, setManualSleep] = useState('');
   const [manualHr, setManualHr] = useState('');
   const [manualActive, setManualActive] = useState('');
 
   const loadHistory = useCallback(async () => {
+    const today = todayKey();
     setHistory(await getWearableHistory7Days());
+    setHistory30(await getWearableHistory30Days());
     setLastSync(await getLastHealthSync());
     setWeekActive(await activeMinutesWeek());
+    setAvg7Steps(await avgStepsLast7());
+    setHourly(await getHourlyStepsForDate(today));
+    const hr = await getHrSamplesForDate(today);
+    setHrSamples(hr.map((s) => ({ bpm: s.bpm })));
+    setExtra(await getWearableExtra(today));
   }, []);
 
   useEffect(() => {
@@ -119,7 +140,9 @@ export default function StatsScreen() {
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
       <Text style={Type.screenTitle}>STATS</Text>
-      <Text style={Type.sectionFlair}>Cuff-inspired readout · 100% on-device · Fitbit via Health Connect</Text>
+      <Text style={Type.sectionFlair}>
+        Grafana-style panels · 30-day backfill on sync · no server · Fitbit via Health Connect
+      </Text>
 
       <Panel glow="accent">
         <View style={styles.syncRow}>
@@ -140,8 +163,26 @@ export default function StatsScreen() {
         </View>
         {syncMsg ? <Text style={styles.syncMsg}>{syncMsg}</Text> : null}
         <Text style={styles.fitbitHint}>
-          Fitbit app → Settings → Health Connect → allow Steps, HR, Sleep → tap Sync here.
+          Fitbit app → Settings → Health Connect → allow Steps, HR, Sleep, Exercise → tap Sync (pulls ~30 days).
         </Text>
+        <Text style={styles.grafanaNote}>
+          Full Fitbit-Grafana on a PC uses Fitbit&apos;s API + InfluxDB. This tab mirrors that dashboard on your phone
+          using HC only — no Wi‑Fi after sync.
+        </Text>
+      </Panel>
+
+      <Text style={Type.section}>Snapshot grid</Text>
+      <Panel glow="B">
+        <GrafanaStatGrid
+          stats={[
+            { label: '7d avg steps', value: avg7Steps.toLocaleString(), unit: '/day' },
+            { label: 'Calories', value: extra?.calories ? String(extra.calories) : '—', unit: 'kcal', accent: HunterTheme.warning },
+            { label: 'Distance', value: extra?.distanceM ? (extra.distanceM / 1000).toFixed(2) : '—', unit: 'km' },
+            { label: 'Avg HR', value: extra?.avgHr ? String(extra.avgHr) : '—', unit: 'bpm', accent: '#ff6b9d' },
+            { label: 'Max HR', value: extra?.maxHr ? String(extra.maxHr) : '—', unit: 'bpm' },
+            { label: 'Weekly active', value: String(weekActive), unit: 'min' },
+          ]}
+        />
       </Panel>
 
       <Text style={Type.section}>Today&apos;s hunt</Text>
@@ -185,6 +226,13 @@ export default function StatsScreen() {
         </Text>
       </Panel>
 
+      <Text style={Type.section}>Intraday · like Fitbit Grafana</Text>
+      <Panel glow="A">
+        <StepHeatmap hourly={hourly} />
+        <Text style={[Type.section, { marginTop: 16, fontSize: 13 }]}>Heart rate stream</Text>
+        <HrSparkline samples={hrSamples} />
+      </Panel>
+
       <Text style={Type.section}>7-day trail</Text>
       <Panel>
         <MiniTrend
@@ -207,6 +255,18 @@ export default function StatsScreen() {
           valueKey="activeMin"
           goal={30}
         />
+      </Panel>
+
+      <Text style={Type.section}>30-day steps</Text>
+      <Panel>
+        <MiniTrend
+          label="Steps (30d)"
+          days={history30.slice(-14)}
+          valueKey="steps"
+          goal={DEFAULT_HEALTH_GOALS.steps}
+          formatValue={(n) => n.toLocaleString()}
+        />
+        <Text style={Type.caption}>Showing last 14 of 30 days stored locally after each sync.</Text>
       </Panel>
 
       <Text style={Type.section}>Manual fallback</Text>
@@ -294,6 +354,7 @@ const styles = StyleSheet.create({
   syncBtnText: { color: '#fff', fontFamily: Fonts.bodyBold, fontSize: 15 },
   syncMsg: { color: HunterTheme.success, fontFamily: Fonts.body, fontSize: 12, marginTop: 10, lineHeight: 18 },
   fitbitHint: { ...Type.caption, marginTop: 10 },
+  grafanaNote: { ...Type.caption, marginTop: 8, opacity: 0.85, lineHeight: 16 },
   hrRow: { flexDirection: 'row', gap: 10, marginTop: 8, marginBottom: 6 },
   hrTile: {
     flex: 1,
