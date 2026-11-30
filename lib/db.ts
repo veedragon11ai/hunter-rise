@@ -120,6 +120,29 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
       track_id TEXT NOT NULL,
       completed_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+    CREATE TABLE IF NOT EXISTS meal_photo_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      date TEXT NOT NULL,
+      photo_uri TEXT NOT NULL,
+      kcal INTEGER NOT NULL,
+      protein_g REAL DEFAULT 0,
+      carbs_g REAL DEFAULT 0,
+      fat_g REAL DEFAULT 0,
+      label TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS vo2_max_log (
+      date TEXT PRIMARY KEY,
+      vo2 REAL NOT NULL,
+      source TEXT DEFAULT 'health_connect'
+    );
+    CREATE TABLE IF NOT EXISTS sleep_stages (
+      date TEXT PRIMARY KEY,
+      deep_min INTEGER DEFAULT 0,
+      rem_min INTEGER DEFAULT 0,
+      light_min INTEGER DEFAULT 0,
+      awake_min INTEGER DEFAULT 0
+    );
   `);
   const row = await db.getFirstAsync<{ value: string }>(
     `SELECT value FROM meta WHERE key = 'total_xp'`
@@ -717,4 +740,137 @@ export async function savePhoto(uri: string): Promise<void> {
 export async function getPhotos(): Promise<{ date: string; uri: string }[]> {
   const database = await getDb();
   return database.getAllAsync(`SELECT date, uri FROM progress_photos ORDER BY id DESC LIMIT 20`);
+}
+
+export type MealLog = {
+  id: number;
+  date: string;
+  photoUri: string;
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  label: string | null;
+  createdAt: string;
+};
+
+export async function logMeal(entry: Omit<MealLog, 'id' | 'createdAt'> & { createdAt?: string }): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(
+    `INSERT INTO meal_photo_log (date, photo_uri, kcal, protein_g, carbs_g, fat_g, label) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    entry.date,
+    entry.photoUri,
+    entry.kcal,
+    entry.proteinG,
+    entry.carbsG,
+    entry.fatG,
+    entry.label ?? ''
+  );
+}
+
+export async function listMealsForDate(date: string): Promise<MealLog[]> {
+  const database = await getDb();
+  const rows = await database.getAllAsync<{
+    id: number;
+    date: string;
+    photo_uri: string;
+    kcal: number;
+    protein_g: number;
+    carbs_g: number;
+    fat_g: number;
+    label: string | null;
+    created_at: string;
+  }>(
+    `SELECT id, date, photo_uri, kcal, protein_g, carbs_g, fat_g, label, created_at
+     FROM meal_photo_log WHERE date = ? ORDER BY id DESC`,
+    date
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    date: r.date,
+    photoUri: r.photo_uri,
+    kcal: r.kcal,
+    proteinG: r.protein_g,
+    carbsG: r.carbs_g,
+    fatG: r.fat_g,
+    label: r.label,
+    createdAt: r.created_at,
+  }));
+}
+
+export async function sumMealsForDate(date: string): Promise<{ kcal: number; proteinG: number }> {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{ kcal: number; protein: number }>(
+    `SELECT COALESCE(SUM(kcal), 0) as kcal, COALESCE(SUM(protein_g), 0) as protein FROM meal_photo_log WHERE date = ?`,
+    date
+  );
+  return { kcal: row?.kcal ?? 0, proteinG: row?.protein ?? 0 };
+}
+
+export async function deleteMeal(id: number): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(`DELETE FROM meal_photo_log WHERE id = ?`, id);
+}
+
+export async function upsertVo2(date: string, vo2: number, source = 'health_connect'): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(
+    `INSERT INTO vo2_max_log (date, vo2, source) VALUES (?, ?, ?)
+     ON CONFLICT(date) DO UPDATE SET vo2 = excluded.vo2, source = excluded.source`,
+    date,
+    vo2,
+    source
+  );
+}
+
+export async function getLatestVo2(): Promise<{ date: string; vo2: number } | null> {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{ date: string; vo2: number }>(
+    `SELECT date, vo2 FROM vo2_max_log ORDER BY date DESC LIMIT 1`
+  );
+  return row ?? null;
+}
+
+export type SleepStages = {
+  date: string;
+  deepMin: number;
+  remMin: number;
+  lightMin: number;
+  awakeMin: number;
+};
+
+export async function upsertSleepStages(stages: SleepStages): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(
+    `INSERT INTO sleep_stages (date, deep_min, rem_min, light_min, awake_min) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(date) DO UPDATE SET
+       deep_min = excluded.deep_min,
+       rem_min = excluded.rem_min,
+       light_min = excluded.light_min,
+       awake_min = excluded.awake_min`,
+    stages.date,
+    stages.deepMin,
+    stages.remMin,
+    stages.lightMin,
+    stages.awakeMin
+  );
+}
+
+export async function getSleepStages(date: string): Promise<SleepStages | null> {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{
+    date: string;
+    deep_min: number;
+    rem_min: number;
+    light_min: number;
+    awake_min: number;
+  }>(`SELECT * FROM sleep_stages WHERE date = ?`, date);
+  if (!row) return null;
+  return {
+    date: row.date,
+    deepMin: row.deep_min,
+    remMin: row.rem_min,
+    lightMin: row.light_min,
+    awakeMin: row.awake_min,
+  };
 }

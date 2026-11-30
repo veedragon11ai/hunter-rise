@@ -8,14 +8,16 @@ export function TapCounter({
   goal,
   onAdd,
   increments = [1, 5, 10],
+  minusIncrements = [1, 5, 10],
 }: {
   label: string;
   value: number;
   goal?: number;
   onAdd: (n: number) => void;
   increments?: number[];
+  minusIncrements?: number[];
 }) {
-  const pct = goal ? Math.min(1, value / goal) : 0;
+  const pct = goal ? Math.min(1, Math.max(0, value / goal)) : 0;
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
@@ -30,8 +32,20 @@ export function TapCounter({
       )}
       <View style={styles.row}>
         {increments.map((n) => (
-          <TouchableOpacity key={n} style={styles.btn} onPress={() => onAdd(n)} activeOpacity={0.7}>
+          <TouchableOpacity key={`+${n}`} style={styles.btn} onPress={() => onAdd(n)} activeOpacity={0.7}>
             <Text style={styles.btnText}>+{n}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      <View style={[styles.row, { marginTop: 6 }]}>
+        {minusIncrements.map((n) => (
+          <TouchableOpacity
+            key={`-${n}`}
+            style={styles.btnMinus}
+            onPress={() => onAdd(-n)}
+            activeOpacity={0.7}
+            disabled={value < n}>
+            <Text style={[styles.btnText, value < n && { opacity: 0.35 }]}>−{n}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -59,5 +73,14 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
   },
-  btnText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  btnMinus: {
+    flex: 1,
+    backgroundColor: '#1a2238',
+    borderWidth: 1,
+    borderColor: HunterTheme.panelBorder,
+    paddingVertical: 10,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  btnText: { color: '#fff', fontWeight: '800', fontSize: 16, fontFamily: Fonts.bodyBold },
 });

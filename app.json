@@ -2,7 +2,7 @@
   "expo": {
     "name": "Monolith",
     "slug": "hunter-rise",
-    "version": "3.0.0",
+    "version": "3.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "monolith",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.personal.hunterrise",
-      "versionCode": 9,
+      "versionCode": 10,
       "adaptiveIcon": {
         "backgroundColor": "#0a0e17",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -28,7 +28,8 @@
         "android.permission.health.READ_SLEEP",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.READ_PHONE_STATE",
-        "android.permission.VIBRATE"
+        "android.permission.VIBRATE",
+        "android.permission.CAMERA"
       ]
     },
     "web": {
@@ -76,8 +77,15 @@
             "android.permission.health.READ_HEART_RATE",
             "android.permission.health.READ_SLEEP",
             "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
-            "android.permission.health.READ_DISTANCE"
+            "android.permission.health.READ_DISTANCE",
+            "android.permission.health.READ_VO2_MAX"
           ]
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Monolith uses the camera to photograph meals for local calorie estimates."
         }
       ],
       "expo-sqlite"

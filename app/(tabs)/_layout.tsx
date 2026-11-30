@@ -1,12 +1,13 @@
 import { Tabs } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
+import { TabGlyph } from '@/components/hunter/TabGlyphs';
 import { Fonts } from '@/constants/typography';
 import { HunterTheme } from '@/constants/theme';
 
-function TabIcon({ label, focused }: { label: string; focused: boolean }) {
+function TabIcon({ name, focused }: { name: Parameters<typeof TabGlyph>[0]['name']; focused: boolean }) {
   return (
     <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
-      <Text style={[styles.icon, focused && styles.iconActive]}>{label}</Text>
+      <TabGlyph name={name} focused={focused} />
     </View>
   );
 }
@@ -39,56 +40,56 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'System',
-          tabBarIcon: ({ focused }) => <TabIcon label="⚔" focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon name="system" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="train"
         options={{
           title: 'Train',
-          tabBarIcon: ({ focused }) => <TabIcon label="💪" focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon name="train" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="stats"
         options={{
           title: 'Stats',
-          tabBarIcon: ({ focused }) => <TabIcon label="📊" focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon name="stats" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="pulse"
         options={{
           title: 'Pulse',
-          tabBarIcon: ({ focused }) => <TabIcon label="⌚" focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon name="pulse" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="focus"
         options={{
           title: 'Focus',
-          tabBarIcon: ({ focused }) => <TabIcon label="📚" focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon name="focus" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="quests"
         options={{
           title: 'Quests',
-          tabBarIcon: ({ focused }) => <TabIcon label="📜" focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon name="quests" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="arsenal"
         options={{
           title: 'Arsenal',
-          tabBarIcon: ({ focused }) => <TabIcon label="🗡" focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon name="arsenal" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="hunter"
         options={{
           title: 'Hunter',
-          tabBarIcon: ({ focused }) => <TabIcon label="🎯" focused={focused} />,
+          tabBarIcon: ({ focused }) => <TabIcon name="hunter" focused={focused} />,
         }}
       />
     </Tabs>
@@ -104,6 +105,4 @@ const styles = StyleSheet.create({
   iconWrapActive: {
     backgroundColor: 'rgba(91, 141, 239, 0.18)',
   },
-  icon: { fontSize: 17, opacity: 0.75 },
-  iconActive: { fontSize: 19, opacity: 1 },
 });

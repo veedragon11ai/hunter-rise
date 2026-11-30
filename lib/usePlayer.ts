@@ -323,7 +323,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     const today = todayKey();
     await logExercise(today, exercise, amount);
     const xp = xpForReps(exercise, amount);
-    if (xp > 0) await addXp(xp);
+    if (xp !== 0) await addXp(xp);
     await get().refresh();
   },
 

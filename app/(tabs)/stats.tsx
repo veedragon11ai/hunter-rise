@@ -1,3 +1,4 @@
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -8,30 +9,36 @@ import {
   View,
 } from 'react-native';
 import { BouncyPress } from '@/components/hunter/BouncyPress';
+import { FoodPhotoPanel } from '@/components/hunter/FoodPhotoPanel';
 import { GoalBar, StepRing } from '@/components/hunter/GoalBar';
 import { GrafanaStatGrid } from '@/components/hunter/GrafanaStatGrid';
+import { HealthGoalsEditor } from '@/components/hunter/HealthGoalsEditor';
 import { HrSparkline } from '@/components/hunter/HrSparkline';
 import { MiniTrend } from '@/components/hunter/MiniTrend';
 import { Panel } from '@/components/hunter/Panel';
 import { StepHeatmap } from '@/components/hunter/StepHeatmap';
 import { Fonts, Type } from '@/constants/typography';
 import { HunterTheme } from '@/constants/theme';
-import { DEFAULT_HEALTH_GOALS } from '@/lib/cuffHealth';
 import {
   activeMinutesWeek,
   avgStepsLast7,
   getHourlyStepsForDate,
   getHrSamplesForDate,
   getLastHealthSync,
+  getLatestVo2,
+  getSleepStages,
   getWearableExtra,
   getWearableHistory30Days,
   getWearableHistory7Days,
+  sumMealsForDate,
   upsertWearable,
   type WearableDay,
   type WearableExtra,
 } from '@/lib/db';
 import { todayKey } from '@/lib/gameEngine';
+import { getHealthGoalSettings, type HealthGoalSettings } from '@/lib/healthGoals';
 import { syncFromHealthConnect } from '@/lib/healthConnect';
+import { computeReadiness } from '@/lib/readiness';
 import { usePlayer } from '@/lib/usePlayer';
 
 function formatSync(iso: string | null): string {
@@ -67,6 +74,10 @@ export default function StatsScreen() {
   const [manualSleep, setManualSleep] = useState('');
   const [manualHr, setManualHr] = useState('');
   const [manualActive, setManualActive] = useState('');
+  const [goalSettings, setGoalSettings] = useState<HealthGoalSettings | null>(null);
+  const [vo2, setVo2] = useState<{ date: string; vo2: number } | null>(null);
+  const [sleepStages, setSleepStages] = useState<Awaited<ReturnType<typeof getSleepStages>>>(null);
+  const [eatenKcal, setEatenKcal] = useState(0);
 
   const loadHistory = useCallback(async () => {
     const today = todayKey();
@@ -79,29 +90,68 @@ export default function StatsScreen() {
     const hr = await getHrSamplesForDate(today);
     setHrSamples(hr.map((s) => ({ bpm: s.bpm })));
     setExtra(await getWearableExtra(today));
+    setVo2(await getLatestVo2());
+    setSleepStages(await getSleepStages(today));
+    setEatenKcal((await sumMealsForDate(today)).kcal);
+    setGoalSettings(await getHealthGoalSettings());
   }, []);
+
+  const runSync = useCallback(
+    async (quiet = false) => {
+      if (!quiet) setSyncing(true);
+      if (!quiet) setSyncMsg('');
+      const res = await syncFromHealthConnect();
+      if (!quiet) setSyncMsg(res.message);
+      setSyncing(false);
+      await refresh();
+      await loadHistory();
+      setLastSync(await getLastHealthSync());
+    },
+    [loadHistory, refresh]
+  );
 
   useEffect(() => {
     refresh();
     loadHistory();
   }, [refresh, loadHistory]);
 
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      (async () => {
+        const g = await getHealthGoalSettings();
+        if (cancelled) return;
+        setGoalSettings(g);
+        if (g.autoSyncStats) await runSync(true);
+        else await loadHistory();
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, [loadHistory, runSync])
+  );
+
   const steps = wearable?.steps ?? 0;
   const sleepMin = wearable?.sleepMin ?? 0;
   const restingHr = wearable?.restingHr ?? 0;
   const activeMin = wearable?.activeMin ?? 0;
   const source = wearable?.source ?? 'none';
-  const sleepGoalH = DEFAULT_HEALTH_GOALS.sleepMinutes / 60;
+  const goals = goalSettings;
+  const sleepGoalH = goals ? goals.sleepMinutes / 60 : 7.5;
+  const stepGoal = goals?.steps ?? 10000;
+  const readiness =
+    goals &&
+    computeReadiness({
+      sleepMin,
+      sleepGoalMin: goals.sleepMinutes,
+      restingHr,
+      stepsToday: steps,
+      stepGoal,
+      activeMin,
+    });
 
   async function onSync() {
-    setSyncing(true);
-    setSyncMsg('');
-    const res = await syncFromHealthConnect();
-    setSyncMsg(res.message);
-    setSyncing(false);
-    await refresh();
-    await loadHistory();
-    setLastSync(await getLastHealthSync());
+    await runSync(false);
   }
 
   async function saveManual() {
@@ -141,7 +191,7 @@ export default function StatsScreen() {
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
       <Text style={Type.screenTitle}>STATS</Text>
       <Text style={Type.sectionFlair}>
-        Grafana-style panels · 30-day backfill on sync · no server · Fitbit via Health Connect
+        Grafana-style panels · auto-sync on this tab (toggle in targets) · photo meal log · VO₂ when Fitbit shares it
       </Text>
 
       <Panel glow="accent">
@@ -175,8 +225,11 @@ export default function StatsScreen() {
       <Panel glow="B">
         <GrafanaStatGrid
           stats={[
+            { label: 'Readiness', value: readiness ? String(readiness.score) : '—', unit: '/100', accent: HunterTheme.success },
+            { label: 'VO₂ max', value: vo2 ? vo2.vo2.toFixed(1) : '—', unit: 'ml/kg/min' },
             { label: '7d avg steps', value: avg7Steps.toLocaleString(), unit: '/day' },
-            { label: 'Calories', value: extra?.calories ? String(extra.calories) : '—', unit: 'kcal', accent: HunterTheme.warning },
+            { label: 'Active kcal', value: extra?.calories ? String(extra.calories) : '—', unit: 'burn', accent: HunterTheme.warning },
+            { label: 'Eaten (photo)', value: String(eatenKcal), unit: 'kcal', accent: '#7c4dff' },
             { label: 'Distance', value: extra?.distanceM ? (extra.distanceM / 1000).toFixed(2) : '—', unit: 'km' },
             { label: 'Avg HR', value: extra?.avgHr ? String(extra.avgHr) : '—', unit: 'bpm', accent: '#ff6b9d' },
             { label: 'Max HR', value: extra?.maxHr ? String(extra.maxHr) : '—', unit: 'bpm' },
@@ -187,26 +240,31 @@ export default function StatsScreen() {
 
       <Text style={Type.section}>Today&apos;s hunt</Text>
       <Panel glow="C">
-        <StepRing steps={steps} goal={DEFAULT_HEALTH_GOALS.steps} />
+        <StepRing steps={steps} goal={stepGoal} />
         <GoalBar
           label="Steps"
-          emoji="👣"
           value={steps}
-          goal={DEFAULT_HEALTH_GOALS.steps}
+          goal={stepGoal}
           unit=""
           accent={HunterTheme.success}
         />
         <GoalBar
           label="Sleep"
-          emoji="🌙"
           value={Math.round(sleepMin / 60 * 10) / 10}
           goal={sleepGoalH}
           unit="h"
           accent="#7c4dff"
         />
+        {readiness ? (
+          <Text style={Type.caption}>Readiness: {readiness.hint}</Text>
+        ) : null}
+        {sleepStages ? (
+          <Text style={Type.caption}>
+            Sleep stages (min): deep {sleepStages.deepMin} · REM {sleepStages.remMin} · light {sleepStages.lightMin}
+          </Text>
+        ) : null}
         <GoalBar
           label="Active minutes"
-          emoji="⚡"
           value={activeMin}
           goal={30}
           unit="min"
@@ -222,7 +280,7 @@ export default function StatsScreen() {
           />
         </View>
         <Text style={Type.caption}>
-          Weekly active stack: {weekActive} min (goal {DEFAULT_HEALTH_GOALS.activeMinutesWeek} min / 7d)
+          Weekly active stack: {weekActive} min (goal {goals?.activeMinutesWeek ?? 150} min / 7d)
         </Text>
       </Panel>
 
@@ -239,14 +297,14 @@ export default function StatsScreen() {
           label="Steps"
           days={history}
           valueKey="steps"
-          goal={DEFAULT_HEALTH_GOALS.steps}
+          goal={stepGoal}
           formatValue={(n) => n.toLocaleString()}
         />
         <MiniTrend
           label="Sleep (min)"
           days={history}
           valueKey="sleepMin"
-          goal={DEFAULT_HEALTH_GOALS.sleepMinutes}
+          goal={goals?.sleepMinutes ?? 450}
           formatValue={(n) => sleepHours(n)}
         />
         <MiniTrend
@@ -263,11 +321,15 @@ export default function StatsScreen() {
           label="Steps (30d)"
           days={history30.slice(-14)}
           valueKey="steps"
-          goal={DEFAULT_HEALTH_GOALS.steps}
+          goal={stepGoal}
           formatValue={(n) => n.toLocaleString()}
         />
         <Text style={Type.caption}>Showing last 14 of 30 days stored locally after each sync.</Text>
       </Panel>
+
+      <FoodPhotoPanel onLogged={loadHistory} />
+
+      <HealthGoalsEditor onSaved={loadHistory} />
 
       <Text style={Type.section}>Manual fallback</Text>
       <Panel glow="D">
