@@ -71,4 +71,31 @@ export const Type = {
     fontFamily: Fonts.bodyBold,
     fontSize: 12,
   } satisfies TextStyle,
+  /** Blue notification box — System voice */
+  systemLabel: {
+    fontFamily: Fonts.digital,
+    fontSize: 11,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    color: HunterTheme.accent,
+  } satisfies TextStyle,
+  systemBody: {
+    fontFamily: Fonts.body,
+    fontSize: 13,
+    lineHeight: 19,
+    color: HunterTheme.text,
+  } satisfies TextStyle,
+  systemQuote: {
+    fontFamily: Fonts.bodyBold,
+    fontSize: 13,
+    lineHeight: 19,
+    color: HunterTheme.accent,
+    fontStyle: 'italic',
+  } satisfies TextStyle,
+  rankEpithet: {
+    fontFamily: Fonts.headline,
+    fontSize: 14,
+    letterSpacing: 1.5,
+    color: HunterTheme.textMuted,
+  } satisfies TextStyle,
 } as const;

@@ -15,13 +15,36 @@ import { Fonts } from '@/constants/typography';
 import { HunterTheme } from '@/constants/theme';
 import { ACHIEVEMENTS } from '@/lib/achievements';
 import { exportLocalSnapshot, getWeights, logWeight, savePhoto, upsertWearable } from '@/lib/db';
+import { GateReportScroll } from '@/components/hunter/GateReportScroll';
+import { SystemPanel } from '@/components/hunter/SystemPanel';
+import { JOB_CHANGE } from '@/lib/narrative';
+import { Type } from '@/constants/typography';
+import { GOAL_CHARACTER } from '@/lib/narrative';
 import { GOAL_OPTIONS, type HunterGoal } from '@/lib/goals';
 import { syncFromHealthConnect } from '@/lib/healthConnect';
 import { todayKey } from '@/lib/gameEngine';
 import { usePlayer } from '@/lib/usePlayer';
 
 export default function HunterScreen() {
-  const { refresh, wearable, level, rank, streak, goal, setGoal, achievements } = usePlayer();
+  const {
+    refresh,
+    wearable,
+    level,
+    rank,
+    streak,
+    goal,
+    setGoal,
+    setCallsign,
+    achievements,
+    callsign,
+    stageLabel,
+    arcLine,
+    rankEpithet,
+    jobTitle,
+    jobTier,
+    gateReport,
+  } = usePlayer();
+  const [callsignDraft, setCallsignDraft] = useState(callsign);
   const [weight, setWeight] = useState('');
   const [stepsManual, setStepsManual] = useState('');
   const [syncMsg, setSyncMsg] = useState('');
@@ -32,6 +55,10 @@ export default function HunterScreen() {
     refresh();
     getWeights().then(setWeights);
   }, [refresh]);
+
+  useEffect(() => {
+    setCallsignDraft(callsign);
+  }, [callsign]);
 
   async function onSync() {
     const res = await syncFromHealthConnect();
@@ -88,10 +115,50 @@ export default function HunterScreen() {
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
       <Panel>
         <Text style={styles.hero}>
-          Rank {rank} · Level {level} · Streak {streak}d
+          {callsign} · {rank}-RANK ({rankEpithet}) · Lv {level}
         </Text>
-        <Text style={styles.note}>No accounts. No ads. No runtime network calls.</Text>
+        <Text style={styles.note}>
+          {stageLabel} — {arcLine}
+        </Text>
+        <Text style={Type.caption}>Streak {streak}d · local profile only</Text>
       </Panel>
+
+      <Text style={styles.section}>Callsign</Text>
+      <Panel>
+        <Text style={Type.caption}>How the System addresses you (stored on device).</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Hunter"
+          placeholderTextColor={HunterTheme.textMuted}
+          value={callsignDraft}
+          onChangeText={setCallsignDraft}
+          maxLength={24}
+        />
+        <TouchableOpacity
+          style={styles.primary}
+          onPress={() => setCallsign(callsignDraft)}>
+          <Text style={styles.primaryText}>Save callsign</Text>
+        </TouchableOpacity>
+      </Panel>
+
+      <Text style={styles.section}>Job license</Text>
+      <Panel>
+        <Text style={styles.goalLabel}>Current job: {jobTitle}</Text>
+        <Text style={Type.caption}>
+          Lv 15 → {JOB_CHANGE[goal].at15.title} · Lv 25 → {JOB_CHANGE[goal].at25.title}
+        </Text>
+        {jobTier >= 15 ? (
+          <Text style={styles.goalBlurb}>{JOB_CHANGE[goal].at15.blurb}</Text>
+        ) : (
+          <Text style={styles.goalBlurb}>Reach Lv 15 for first job change on your path.</Text>
+        )}
+        {jobTier >= 25 ? <Text style={styles.goalBlurb}>{JOB_CHANGE[goal].at25.blurb}</Text> : null}
+      </Panel>
+
+      {gateReport.length > 0 ? <GateReportScroll pages={gateReport} /> : null}
+
+      <Text style={styles.section}>Class vow</Text>
+      <SystemPanel label="PATH">{GOAL_CHARACTER[goal].vow}</SystemPanel>
 
       <Text style={styles.section}>Hunter goal</Text>
       <Panel>
@@ -140,9 +207,12 @@ export default function HunterScreen() {
         {ACHIEVEMENTS.map((a) => {
           const on = achievements.includes(a.id);
           return (
-            <Text key={a.id} style={[styles.ach, !on && styles.achLocked]}>
-              {on ? '✓' : '○'} {a.title} — {a.description}
-            </Text>
+            <View key={a.id} style={{ marginBottom: 8 }}>
+              <Text style={[styles.ach, !on && styles.achLocked]}>
+                {on ? '✓' : '○'} [{a.tier}] {a.title} — {a.description}
+              </Text>
+              {on ? <Text style={styles.achToast}>{a.systemToast}</Text> : null}
+            </View>
           );
         })}
       </Panel>
@@ -229,5 +299,6 @@ const styles = StyleSheet.create({
   selected: { color: HunterTheme.warning, fontSize: 20 },
   ach: { color: HunterTheme.success, fontSize: 12, marginBottom: 6, fontFamily: Fonts.body },
   achLocked: { color: HunterTheme.textMuted, opacity: 0.6 },
+  achToast: { color: HunterTheme.accent, fontSize: 10, marginTop: 2, fontFamily: Fonts.body, marginLeft: 16 },
   exportPath: { color: HunterTheme.textMuted, fontSize: 10, marginTop: 8, fontFamily: Fonts.mono },
 });

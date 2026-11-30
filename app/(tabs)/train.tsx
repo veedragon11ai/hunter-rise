@@ -9,12 +9,14 @@ import { CATEGORY_LABELS, EXERCISE_CATALOG, type ExerciseCategory } from '@/lib/
 import { trainingEmphasis } from '@/lib/goals';
 import { logRun } from '@/lib/db';
 import { ensureLocationPermission, haversineM } from '@/lib/runTracker';
+import { SystemPanel } from '@/components/hunter/SystemPanel';
+import { Type } from '@/constants/typography';
 import { usePlayer } from '@/lib/usePlayer';
 
-const CATEGORIES: ExerciseCategory[] = ['calisthenics', 'mma', 'cardio', 'flexibility', 'gym', 'hair_support'];
+const CATEGORIES: ExerciseCategory[] = ['calisthenics', 'mma', 'cardio', 'flexibility', 'gym', 'vitality'];
 
 export default function TrainScreen() {
-  const { today, tapExercise, refresh, goal } = usePlayer();
+  const { today, tapExercise, refresh, goal, dailyWhisper } = usePlayer();
   const emphasis = useMemo(() => new Set(trainingEmphasis(goal)), [goal]);
   const [category, setCategory] = useState<ExerciseCategory>('calisthenics');
   const [mode, setMode] = useState<'gym' | 'run'>('gym');
@@ -88,6 +90,8 @@ export default function TrainScreen() {
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
+      <Text style={Type.screenTitle}>TRAIN</Text>
+      <SystemPanel label="COMBAT">{dailyWhisper}</SystemPanel>
       <View style={styles.tabs}>
         <ModeBtn label="Train" active={mode === 'gym'} onPress={() => setMode('gym')} />
         <ModeBtn label="Run / GPS" active={mode === 'run'} onPress={() => setMode('run')} />

@@ -1,18 +1,18 @@
 {
   "expo": {
-    "name": "Hunter Rise",
+    "name": "Monolith",
     "slug": "hunter-rise",
-    "version": "2.3.0",
+    "version": "3.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "hunterrise",
+    "scheme": "monolith",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "package": "com.personal.hunterrise",
-      "versionCode": 5,
+      "versionCode": 9,
       "adaptiveIcon": {
         "backgroundColor": "#0a0e17",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -25,7 +25,10 @@
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.health.READ_STEPS",
         "android.permission.health.READ_HEART_RATE",
-        "android.permission.health.READ_SLEEP"
+        "android.permission.health.READ_SLEEP",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.READ_PHONE_STATE",
+        "android.permission.VIBRATE"
       ]
     },
     "web": {
@@ -42,6 +45,14 @@
           }
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-foreground.png",
+          "color": "#5b8def"
+        }
+      ],
+      "./plugins/withMonolithPulse",
       "expo-router",
       [
         "expo-splash-screen",
@@ -54,7 +65,7 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Hunter Rise uses GPS only while you track a run."
+          "locationAlwaysAndWhenInUsePermission": "Monolith uses GPS only while you track a run."
         }
       ],
       [

@@ -16,7 +16,7 @@ export const HunterTheme = {
     cardio: '#00e676',
     flexibility: '#9c27b0',
     gym: '#ffab00',
-    hair_support: '#26c6da',
+    vitality: '#26c6da',
   },
   rank: {
     E: '#9e9e9e',

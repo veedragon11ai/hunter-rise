@@ -20,14 +20,9 @@ import {
   listGymRoutines,
   type GymRoutine,
 } from '@/lib/db';
-import {
-  CATEGORY_LABELS,
-  HAIR_FOODS,
-  searchExercises,
-  type ExerciseCategory,
-} from '@/lib/exercises';
+import { CATEGORY_LABELS, searchExercises, type ExerciseCategory } from '@/lib/exercises';
 import { todayKey } from '@/lib/gameEngine';
-import { HAIR_AVOID } from '@/lib/hairProgram';
+import { VITALITY_FOODS, VITALITY_LIMITS } from '@/lib/vitalityProgram';
 import { toggleHairFood } from '@/lib/db';
 import { usePlayer } from '@/lib/usePlayer';
 
@@ -121,9 +116,9 @@ export default function ArsenalScreen() {
         </Panel>
       ))}
 
-      <Text style={styles.section}>Hair support checklist</Text>
-      <Text style={styles.disclaimer}>Tagged quests — not a separate tab. Educational only.</Text>
-      {HAIR_FOODS.map((f) => (
+      <Text style={styles.section}>Recovery fuel checklist</Text>
+      <Text style={styles.disclaimer}>Micronutrient radar — educational only.</Text>
+      {VITALITY_FOODS.map((f) => (
         <TouchableOpacity key={f.id} onPress={() => toggleFood(f.id)}>
           <Panel>
             <Text style={styles.foodName}>{checked.has(f.id) ? '✓ ' : ''}{f.name}</Text>
@@ -132,7 +127,7 @@ export default function ArsenalScreen() {
         </TouchableOpacity>
       ))}
       <Panel>
-        {HAIR_AVOID.map((a) => (
+        {VITALITY_LIMITS.map((a) => (
           <Text key={a} style={styles.avoid}>· {a}</Text>
         ))}
       </Panel>

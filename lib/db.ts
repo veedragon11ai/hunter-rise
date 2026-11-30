@@ -115,6 +115,11 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
       bpm INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_hr_samples_date ON hr_samples(date);
+    CREATE TABLE IF NOT EXISTS focus_module_done (
+      module_id TEXT PRIMARY KEY,
+      track_id TEXT NOT NULL,
+      completed_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
   const row = await db.getFirstAsync<{ value: string }>(
     `SELECT value FROM meta WHERE key = 'total_xp'`
@@ -125,7 +130,51 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!(await getMeta('hunter_goal'))) {
     await setMeta('hunter_goal', 'general_hunter');
   }
+  const goal = await getMeta('hunter_goal');
+  if (goal === 'hair_health') {
+    await setMeta('hunter_goal', 'vitality_restore');
+  }
+  if (!(await getMeta('active_focus_track'))) {
+    await setMeta('active_focus_track', 'spanish_a1');
+  }
   return db;
+}
+
+export async function getActiveFocusTrack(): Promise<string> {
+  return (await getMeta('active_focus_track')) ?? 'spanish_a1';
+}
+
+export async function setActiveFocusTrack(trackId: string): Promise<void> {
+  await setMeta('active_focus_track', trackId);
+}
+
+export async function completeFocusModule(moduleId: string, trackId: string): Promise<boolean> {
+  const database = await getDb();
+  try {
+    await database.runAsync(
+      `INSERT INTO focus_module_done (module_id, track_id, completed_at) VALUES (?, ?, datetime('now'))`,
+      moduleId,
+      trackId
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function isFocusModuleDone(moduleId: string): Promise<boolean> {
+  const database = await getDb();
+  const row = await database.getFirstAsync(`SELECT 1 FROM focus_module_done WHERE module_id = ?`, moduleId);
+  return !!row;
+}
+
+export async function listCompletedModules(trackId: string): Promise<string[]> {
+  const database = await getDb();
+  const rows = await database.getAllAsync<{ module_id: string }>(
+    `SELECT module_id FROM focus_module_done WHERE track_id = ?`,
+    trackId
+  );
+  return rows.map((r) => r.module_id);
 }
 
 export async function getMeta(key: string): Promise<string | null> {

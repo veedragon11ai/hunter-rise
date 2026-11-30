@@ -31,6 +31,19 @@ import {
   xpForReps,
 } from './gameEngine';
 import { GOAL_OPTIONS, PENALTY_LINES, questsForGoal, type HunterGoal } from './goals';
+import {
+  GOAL_CHARACTER,
+  RANK_LORE,
+  STAGE_LABEL,
+  buildGateReport,
+  dailySystemWhisper,
+  jobChangeLine,
+  levelUpLine,
+  rankPromotionLine,
+  resolveJobTitle,
+  stageFromLevel,
+  type CharacterStage,
+} from './narrative';
 import type { QuestDef } from './quests';
 import { computeStats, type HunterStats } from './stats';
 
@@ -54,8 +67,19 @@ type PlayerState = {
   weekly: Record<string, number>;
   penaltyText: string | null;
   achievements: string[];
+  callsign: string;
+  stage: CharacterStage;
+  stageLabel: string;
+  arcLine: string;
+  rankEpithet: string;
+  dailyWhisper: string;
+  milestoneText: string | null;
+  jobTitle: string;
+  jobTier: 0 | 15 | 25;
+  gateReport: { label: string; body: string }[];
   refresh: () => Promise<void>;
   setGoal: (goal: HunterGoal) => Promise<void>;
+  setCallsign: (name: string) => Promise<void>;
   tapExercise: (exercise: string, amount: number) => Promise<void>;
   tryClaimQuest: (quest: QuestDef, period: 'daily' | 'weekly') => Promise<string | null>;
 };
@@ -125,6 +149,16 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   weekly: {},
   penaltyText: null,
   achievements: [],
+  callsign: 'Hunter',
+  stage: 'awakening',
+  stageLabel: STAGE_LABEL.awakening,
+  arcLine: GOAL_CHARACTER.general_hunter.arc.awakening,
+  rankEpithet: RANK_LORE.E.epithet,
+  dailyWhisper: '',
+  milestoneText: null,
+  jobTitle: 'All-Rounder',
+  jobTier: 0,
+  gateReport: [],
 
   refresh: async () => {
     const totalXp = await getTotalXp();
@@ -144,7 +178,9 @@ export const usePlayer = create<PlayerState>((set, get) => ({
 
     const goalRaw = (await getMeta('hunter_goal')) as HunterGoal | null;
     const goal: HunterGoal = goalRaw && GOAL_OPTIONS.some((g) => g.id === goalRaw) ? goalRaw : 'general_hunter';
-    const className = GOAL_OPTIONS.find((g) => g.id === goal)?.className ?? 'All-Rounder';
+    const baseClass = GOAL_OPTIONS.find((g) => g.id === goal)?.className ?? 'All-Rounder';
+    const { title: jobTitle, jobTier } = resolveJobTitle(goal, level, baseClass);
+    const className = jobTitle;
     const { daily, weekly } = questsForGoal(goal);
 
     const claimedDaily = new Set<string>();
@@ -188,6 +224,57 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     }
     const achievements = await getUnlockedAchievements();
 
+    const callsign = (await getMeta('hunter_callsign'))?.trim() || 'Hunter';
+    const stage = stageFromLevel(level);
+    const arcLine = GOAL_CHARACTER[goal].arc[stage];
+    const rankEpithet = RANK_LORE[rank].epithet;
+    const dailyWhisper = dailySystemWhisper(goal, level, today);
+    const lastLevel = Number((await getMeta('last_seen_level')) ?? '0');
+    const lastRank = (await getMeta('last_seen_rank')) as typeof rank | null;
+    let milestoneText: string | null = null;
+    if (lastLevel > 0 && lastLevel < 15 && level >= 15) {
+      milestoneText = jobChangeLine(goal, 15);
+    } else if (lastLevel > 0 && lastLevel < 25 && level >= 25) {
+      milestoneText = jobChangeLine(goal, 25);
+    } else if (lastRank && lastRank !== rank) {
+      milestoneText = rankPromotionLine(rank);
+    } else if (lastLevel > 0 && level > lastLevel) {
+      milestoneText = levelUpLine(level);
+    }
+    if (lastLevel !== level) await setMeta('last_seen_level', String(level));
+    if (!lastRank || lastRank !== rank) await setMeta('last_seen_rank', rank);
+
+    const weekStart = new Date();
+    weekStart.setHours(12, 0, 0, 0);
+    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+    const weekStartKey = `${weekStart.getFullYear()}-${String(weekStart.getMonth() + 1).padStart(2, '0')}-${String(weekStart.getDate()).padStart(2, '0')}`;
+    let activeDaysWeek = 0;
+    for (const d of dates) {
+      if (d >= weekStartKey) activeDaysWeek++;
+    }
+    const weeklyQuestsDone = weekly.filter((q) => claimedWeekly.has(q.id)).length;
+    const gateReport = buildGateReport({
+      weekKey: wk,
+      callsign,
+      goal,
+      level,
+      rank,
+      jobTitle,
+      streak,
+      activeDaysWeek,
+      weeklyQuestsDone,
+      weeklyQuestsTotal: weekly.length,
+      weekly: {
+        run_km_week: weeklyMap.run_km_week,
+        rep_volume_week: weeklyMap.rep_volume_week,
+        steps_week: weeklyMap.steps_week,
+        aerobic_week: weeklyMap.aerobic_week,
+        gym_days_week: weeklyMap.gym_days_week,
+        burpees_week: weeklyMap.burpees_week,
+      },
+      stats,
+    });
+
     set({
       ready: true,
       totalXp,
@@ -208,7 +295,23 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       weekly: weeklyMap,
       penaltyText,
       achievements,
+      callsign,
+      stage,
+      stageLabel: STAGE_LABEL[stage],
+      arcLine,
+      rankEpithet,
+      dailyWhisper,
+      milestoneText,
+      jobTitle,
+      jobTier,
+      gateReport,
     });
+  },
+
+  setCallsign: async (name) => {
+    const trimmed = name.trim().slice(0, 24) || 'Hunter';
+    await setMeta('hunter_callsign', trimmed);
+    await get().refresh();
   },
 
   setGoal: async (goal) => {

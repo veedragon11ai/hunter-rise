@@ -1,5 +1,8 @@
 import { useEffect } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native';
+import { SystemPanel } from '@/components/hunter/SystemPanel';
+import { Type } from '@/constants/typography';
+import { QUEST_CLAIM_LINES } from '@/lib/narrative';
 import { Panel } from '@/components/hunter/Panel';
 import { Fonts } from '@/constants/typography';
 import { HunterTheme } from '@/constants/theme';
@@ -15,7 +18,11 @@ export default function QuestsScreen() {
   }, [refresh]);
 
   async function claim(q: QuestDef, period: 'daily' | 'weekly') {
-    await tryClaimQuest(q, period);
+    const err = await tryClaimQuest(q, period);
+    if (!err) {
+      const line = QUEST_CLAIM_LINES[Math.floor(Math.random() * QUEST_CLAIM_LINES.length)];
+      Alert.alert('System', `${line}\n+${q.xpReward} XP · ${q.title}`);
+    }
     refresh();
   }
 
@@ -28,8 +35,10 @@ export default function QuestsScreen() {
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
-      <Text style={styles.heading}>Daily quests</Text>
-      <Text style={styles.sub}>Guild orders for your build — claim XP when the bar hits.</Text>
+      <Text style={Type.screenTitle}>QUESTS</Text>
+      <SystemPanel label="GUILD">
+        Daily orders rotate with your Hunter goal. Weekly raids are larger gates — claim XP only when the bar is full.
+      </SystemPanel>
       {dailyQuests.map((q) => {
         const v = progress(q.metric, false);
         const done = v >= q.target;

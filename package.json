@@ -9,11 +9,14 @@
     "expo": "~58.1.0",
     "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.16",
+    "expo-device": "^58.0.5",
     "expo-file-system": "^58.0.15",
     "expo-font": "~58.0.12",
     "expo-image-picker": "^58.0.10",
+    "expo-intent-launcher": "^58.0.3",
     "expo-linking": "~58.0.17",
     "expo-location": "^58.0.23",
+    "expo-notifications": "^58.1.10",
     "expo-router": "~58.0.33",
     "expo-splash-screen": "~58.0.15",
     "expo-sqlite": "^58.0.18",
@@ -41,7 +44,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "icons": "node scripts/generate-brand-assets.mjs"
+    "icons": "node scripts/generate-icons-from-source.mjs"
   },
   "private": true
 }

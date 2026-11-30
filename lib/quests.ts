@@ -5,7 +5,7 @@ export type QuestDef = {
   metric: string;
   target: number;
   xpReward: number;
-  category: 'core' | 'hair_support' | 'cardio' | 'habit' | 'mma' | 'gym';
+  category: 'core' | 'vitality' | 'cardio' | 'habit' | 'mma' | 'gym';
 };
 
 export const QUEST_POOL: QuestDef[] = [
@@ -83,12 +83,12 @@ export const QUEST_POOL: QuestDef[] = [
   },
   {
     id: 'scalp_4',
-    title: 'Scalp Protocol',
-    description: '4 min gentle scalp massage',
+    title: 'Tension Release',
+    description: '4 min gentle head & neck circulation ritual',
     metric: 'scalp_massage_min',
     target: 4,
     xpReward: 60,
-    category: 'hair_support',
+    category: 'vitality',
   },
   {
     id: 'protein_meal',
@@ -97,7 +97,7 @@ export const QUEST_POOL: QuestDef[] = [
     metric: 'protein_meals',
     target: 1,
     xpReward: 40,
-    category: 'hair_support',
+    category: 'vitality',
   },
   {
     id: 'aerobic_45',
@@ -178,7 +178,7 @@ export const QUEST_POOL: QuestDef[] = [
     metric: 'neck_release_min',
     target: 8,
     xpReward: 50,
-    category: 'hair_support',
+    category: 'vitality',
   },
   {
     id: 'run_15km',
@@ -210,11 +210,11 @@ export const QUEST_POOL: QuestDef[] = [
   {
     id: 'hair_foods_5',
     title: 'Micronutrient Week',
-    description: '5 days: 3+ growth foods checked',
+    description: '5 days: 3+ recovery foods checked',
     metric: 'hair_nutrition_days',
     target: 5,
     xpReward: 200,
-    category: 'hair_support',
+    category: 'vitality',
   },
   {
     id: 'streak_7',
@@ -277,7 +277,7 @@ export const QUEST_POOL: QuestDef[] = [
     metric: 'aerobic_week',
     target: 250,
     xpReward: 280,
-    category: 'hair_support',
+    category: 'vitality',
   },
   {
     id: 'gym_4',

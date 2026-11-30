@@ -12,6 +12,7 @@ on:
       - 'app.json'
       - 'assets/**'
       - 'scripts/**'
+      - 'plugins/**'
       - '.github/workflows/android-apk.yml'
 
 jobs:

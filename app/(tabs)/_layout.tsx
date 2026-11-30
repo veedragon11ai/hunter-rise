@@ -57,6 +57,20 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="pulse"
+        options={{
+          title: 'Pulse',
+          tabBarIcon: ({ focused }) => <TabIcon label="⌚" focused={focused} />,
+        }}
+      />
+      <Tabs.Screen
+        name="focus"
+        options={{
+          title: 'Focus',
+          tabBarIcon: ({ focused }) => <TabIcon label="📚" focused={focused} />,
+        }}
+      />
+      <Tabs.Screen
         name="quests"
         options={{
           title: 'Quests',

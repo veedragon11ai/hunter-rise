@@ -11,6 +11,7 @@ import { useEffect } from 'react';
 import 'react-native-reanimated';
 
 import { useColorScheme } from '@/components/useColorScheme';
+import { initPulseOnLaunch } from '@/lib/pulseConfig';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -43,6 +44,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (loaded) {
       SplashScreen.hideAsync();
+      initPulseOnLaunch().catch(() => {});
     }
   }, [loaded]);
 
@@ -62,6 +64,7 @@ function RootLayoutNav() {
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="focus-module" options={{ title: 'Module', headerStyle: { backgroundColor: '#121a2e' }, headerTintColor: '#e8edf7' }} />
       </Stack>
     </ThemeProvider>
   );

@@ -3,9 +3,12 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Panel } from '@/components/hunter/Panel';
 import { RankBadge } from '@/components/hunter/RankBadge';
 import { StatGrid } from '@/components/hunter/StatGrid';
+import { GateReportScroll } from '@/components/hunter/GateReportScroll';
+import { SystemPanel } from '@/components/hunter/SystemPanel';
 import { XpBar } from '@/components/hunter/XpBar';
-import { Fonts } from '@/constants/typography';
+import { Type, Fonts } from '@/constants/typography';
 import { HunterTheme } from '@/constants/theme';
+import { AWAKENING_PROLOGUE, RANK_LORE } from '@/lib/narrative';
 import { usePlayer } from '@/lib/usePlayer';
 
 export default function SystemScreen() {
@@ -16,6 +19,12 @@ export default function SystemScreen() {
     xpNeeded,
     rank,
     className,
+    callsign,
+    rankEpithet,
+    stageLabel,
+    arcLine,
+    dailyWhisper,
+    milestoneText,
     streak,
     totalXp,
     today,
@@ -23,6 +32,9 @@ export default function SystemScreen() {
     wearable,
     dailyQuests,
     penaltyText,
+    jobTitle,
+    jobTier,
+    gateReport,
     refresh,
   } = usePlayer();
 
@@ -40,20 +52,41 @@ export default function SystemScreen() {
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>HUNTER RISE</Text>
-      <Text style={styles.sub}>Your system is awake · no servers · pure grind ⚔</Text>
+      <Text style={Type.screenTitle}>MONOLITH</Text>
+      <Text style={Type.sectionFlair}>{AWAKENING_PROLOGUE.slice(0, 88)}…</Text>
 
       <View style={styles.badgeRow}>
-        <RankBadge rank={rank} className={className} />
+        <RankBadge rank={rank} className={className} callsign={callsign} epithet={rankEpithet} />
       </View>
 
+      <SystemPanel label="DAILY BRIEF">{dailyWhisper}</SystemPanel>
+
+      {milestoneText ? (
+        <SystemPanel label={milestoneText.startsWith('JOB CHANGE') ? 'JOB CHANGE' : 'PROMOTION'} tone="success">
+          {milestoneText}
+        </SystemPanel>
+      ) : null}
+
+      {jobTier > 0 ? (
+        <SystemPanel label="LICENSED JOB">
+          {`${jobTitle}${jobTier === 15 ? ' (first evolution · Lv 15+)' : ' (master evolution · Lv 25+)'}`}
+        </SystemPanel>
+      ) : null}
+
+      {gateReport.length > 0 ? <GateReportScroll pages={gateReport} /> : null}
+
       {penaltyText ? (
-        <Panel style={{ borderColor: HunterTheme.danger }}>
-          <Text style={styles.penalty}>{penaltyText}</Text>
-        </Panel>
+        <SystemPanel label="WARNING" tone="warn">
+          {penaltyText}
+        </SystemPanel>
       ) : null}
 
       <Panel glow={rank as 'E' | 'D' | 'C' | 'B' | 'A' | 'S'}>
+        <Text style={styles.arcStage}>
+          {stageLabel} · Lv {level}
+        </Text>
+        <Text style={Type.systemQuote}>{arcLine}</Text>
+        <Text style={styles.rankBrief}>{RANK_LORE[rank].systemBrief}</Text>
         <XpBar level={level} xpInLevel={xpInLevel} xpNeeded={xpNeeded} rank={rank} />
         <View style={styles.statRow}>
           <Stat label="XP" value={String(totalXp)} />
@@ -62,12 +95,12 @@ export default function SystemScreen() {
         </View>
       </Panel>
 
-      <Text style={styles.section}>Hunter stats</Text>
+      <Text style={Type.section}>Stat sheet</Text>
       <Panel>
         <StatGrid stats={stats} />
       </Panel>
 
-      <Text style={styles.section}>Daily quest board 🔔</Text>
+      <Text style={Type.section}>Daily orders</Text>
       {dailyQuests.map((q) => {
         const v =
           q.metric === 'steps'
@@ -104,25 +137,9 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: HunterTheme.bg },
   content: { padding: 16, paddingBottom: 40 },
   loading: { color: HunterTheme.textMuted, margin: 24, fontFamily: Fonts.body },
-  title: {
-    color: HunterTheme.accent,
-    fontSize: 32,
-    fontFamily: Fonts.headline,
-    letterSpacing: 3,
-    textShadowColor: HunterTheme.accentGlow,
-    textShadowRadius: 12,
-  },
-  sub: { color: HunterTheme.textMuted, marginBottom: 12, fontSize: 13, fontFamily: Fonts.body },
-  badgeRow: { alignItems: 'flex-start', marginBottom: 12 },
-  section: {
-    color: HunterTheme.text,
-    fontSize: 18,
-    fontFamily: Fonts.headline,
-    letterSpacing: 1,
-    marginBottom: 8,
-    marginTop: 8,
-  },
-  penalty: { color: HunterTheme.danger, fontFamily: Fonts.body, fontSize: 12, lineHeight: 18 },
+  badgeRow: { alignItems: 'flex-start', marginBottom: 4 },
+  arcStage: { ...Type.systemLabel, marginBottom: 8, color: HunterTheme.textMuted },
+  rankBrief: { ...Type.caption, marginTop: 8, marginBottom: 4 },
   statRow: { flexDirection: 'row', marginTop: 16, justifyContent: 'space-between' },
   stat: { alignItems: 'center', flex: 1 },
   statLabel: { color: HunterTheme.textMuted, fontSize: 11, fontFamily: Fonts.body },

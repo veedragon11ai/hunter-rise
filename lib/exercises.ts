@@ -1,4 +1,4 @@
-import { HAIR_EXERCISES, HAIR_FOODS } from './hairProgram';
+import { VITALITY_DRILLS, VITALITY_FOODS } from './vitalityProgram';
 
 export type ExerciseCategory =
   | 'calisthenics'
@@ -6,7 +6,10 @@ export type ExerciseCategory =
   | 'cardio'
   | 'flexibility'
   | 'gym'
-  | 'hair_support';
+  | 'vitality';
+
+/** @deprecated internal key */
+export type LegacyCategory = 'hair_support';
 
 export type ExerciseDef = {
   id: string;
@@ -40,9 +43,9 @@ const BASE: ExerciseDef[] = [
   { id: 'sprawl', name: 'Sprawls', category: 'mma', tags: ['wrestling'], metricKey: 'sprawls', unit: 'reps', defaultIncrements: [5, 10, 20], xpPerUnit: 2 },
   { id: 'hip_openers', name: 'Hip openers', category: 'flexibility', tags: ['mobility'], metricKey: 'hip_open_min', unit: 'min', defaultIncrements: [3, 5, 10], xpPerUnit: 2 },
   { id: 'yoga_flow', name: 'Yoga flow', category: 'flexibility', tags: ['recovery'], metricKey: 'yoga_min', unit: 'min', defaultIncrements: [5, 10, 20], xpPerUnit: 2 },
-  { id: 'neck_release', name: 'Neck release', category: 'flexibility', tags: ['hair_support', 'recovery'], metricKey: 'neck_release_min', unit: 'min', defaultIncrements: [2, 4, 8], xpPerUnit: 3 },
-  { id: 'scalp_massage', name: 'Scalp massage', category: 'hair_support', tags: ['hair', 'recovery'], metricKey: 'scalp_massage_min', unit: 'min', defaultIncrements: [1, 2, 4], defaultGoal: 4, xpPerUnit: 8 },
-  { id: 'protein_meal', name: 'High-protein meal', category: 'hair_support', tags: ['nutrition'], metricKey: 'protein_meals', unit: 'reps', defaultIncrements: [1], defaultGoal: 2, xpPerUnit: 40 },
+  { id: 'neck_release', name: 'Neck release', category: 'flexibility', tags: ['vitality', 'recovery'], metricKey: 'neck_release_min', unit: 'min', defaultIncrements: [2, 4, 8], xpPerUnit: 3 },
+  { id: 'scalp_massage', name: '4-min tension release', category: 'vitality', tags: ['recovery', 'circulation'], metricKey: 'scalp_massage_min', unit: 'min', defaultIncrements: [1, 2, 4], defaultGoal: 4, xpPerUnit: 8 },
+  { id: 'protein_meal', name: 'High-protein meal', category: 'vitality', tags: ['nutrition'], metricKey: 'protein_meals', unit: 'reps', defaultIncrements: [1], defaultGoal: 2, xpPerUnit: 40 },
   { id: 'bench_press', name: 'Bench press (sets logged)', category: 'gym', tags: ['chest', 'gym'], metricKey: 'bench_sets', unit: 'reps', defaultIncrements: [1, 3, 5], xpPerUnit: 8, note: 'Log completed working sets' },
   { id: 'deadlift', name: 'Deadlift (sets logged)', category: 'gym', tags: ['back', 'gym'], metricKey: 'deadlift_sets', unit: 'reps', defaultIncrements: [1, 3, 5], xpPerUnit: 10 },
   { id: 'ohp', name: 'Overhead press (sets)', category: 'gym', tags: ['shoulders', 'gym'], metricKey: 'ohp_sets', unit: 'reps', defaultIncrements: [1, 3, 5], xpPerUnit: 8 },
@@ -53,11 +56,11 @@ const BASE: ExerciseDef[] = [
 
 export const EXERCISE_CATALOG: ExerciseDef[] = [
   ...BASE,
-  ...HAIR_EXERCISES.map((h) => ({
+  ...VITALITY_DRILLS.filter((h) => !BASE.some((b) => b.id === h.id)).map((h) => ({
     id: h.id,
     name: h.title,
-    category: 'hair_support' as ExerciseCategory,
-    tags: ['hair', 'protocol'],
+    category: 'vitality' as ExerciseCategory,
+    tags: ['vitality', 'protocol'],
     metricKey: h.id === 'zone2_cardio' ? 'aerobic_min' : h.id === 'scalp_massage' ? 'scalp_massage_min' : 'neck_release_min',
     unit: 'min' as const,
     defaultIncrements: [h.durationMin > 0 ? h.durationMin : 1],
@@ -72,10 +75,10 @@ export const CATEGORY_LABELS: Record<ExerciseCategory, string> = {
   cardio: 'Cardio',
   flexibility: 'Flexibility',
   gym: 'Gym Lifts',
-  hair_support: 'Hair Support',
+  vitality: 'Recovery & Fuel',
 };
 
-export { HAIR_FOODS };
+export { VITALITY_FOODS as HAIR_FOODS };
 
 export function searchExercises(query: string, category?: ExerciseCategory): ExerciseDef[] {
   const q = query.trim().toLowerCase();
