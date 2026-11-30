@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.personal.hunterrise",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#0a0e17",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

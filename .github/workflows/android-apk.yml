@@ -10,6 +10,8 @@ on:
       - 'components/**'
       - 'package.json'
       - 'app.json'
+      - 'assets/**'
+      - 'scripts/**'
       - '.github/workflows/android-apk.yml'
 
 jobs:
