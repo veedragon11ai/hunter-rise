@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { DEFAULT_HEALTH_GOALS, estimateZone2Minutes } from './cuffHealth';
 import { upsertWearable, type WearableDay } from './db';
 import { todayKey } from './gameEngine';
 
@@ -8,10 +9,10 @@ export type HealthSyncResult = {
   data?: WearableDay;
 };
 
-/** Samsung S25 + Fitbit: enable Fitbit → Settings → Health Connect sharing, then grant this app read access. */
+/** Optional read-only Health Connect sync — patterns informed by srineere/cuff HealthReader/Goals. */
 export async function syncFromHealthConnect(): Promise<HealthSyncResult> {
   if (Platform.OS !== 'android') {
-    return { ok: false, message: 'Health Connect is Android-only. Use manual entry on other platforms.' };
+    return { ok: false, message: 'Health Connect is Android-only. Use manual entry in Hunter tab.' };
   }
   try {
     const HC = require('react-native-health-connect');
@@ -20,7 +21,7 @@ export async function syncFromHealthConnect(): Promise<HealthSyncResult> {
     if (!isInitialized) {
       return {
         ok: false,
-        message: 'Install Health Connect from Play Store, then link Fitbit app to share steps/sleep/heart rate.',
+        message: 'Install Health Connect, link Fitbit, then grant read access.',
       };
     }
     const now = new Date();
@@ -32,6 +33,7 @@ export async function syncFromHealthConnect(): Promise<HealthSyncResult> {
       { accessType: 'read', recordType: 'HeartRate' },
       { accessType: 'read', recordType: 'SleepSession' },
       { accessType: 'read', recordType: 'ActiveCaloriesBurned' },
+      { accessType: 'read', recordType: 'ExerciseSession' },
     ]);
 
     const stepsRec = await readRecords('Steps', {
@@ -45,13 +47,20 @@ export async function syncFromHealthConnect(): Promise<HealthSyncResult> {
     const hrRec = await readRecords('HeartRate', {
       timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: now.toISOString() },
     });
-    const hrSamples = (hrRec.records ?? []).flatMap((r: { samples?: { beatsPerMinute?: number }[] }) => r.samples ?? []);
+    const hrSamples: { at: number; bpm: number }[] = [];
+    for (const r of hrRec.records ?? []) {
+      for (const s of r.samples ?? []) {
+        if (s.beatsPerMinute != null && s.time) {
+          hrSamples.push({ at: new Date(s.time).getTime(), bpm: s.beatsPerMinute });
+        }
+      }
+    }
     const restingHr =
       hrSamples.length > 0
-        ? Math.round(
-            [...hrSamples].sort((a, b) => (a.beatsPerMinute ?? 999) - (b.beatsPerMinute ?? 999))[0]?.beatsPerMinute ?? 0
-          )
+        ? Math.round([...hrSamples].sort((a, b) => a.bpm - b.bpm)[0]?.bpm ?? 0)
         : 0;
+
+    const zone2Est = estimateZone2Minutes(hrSamples);
 
     const sleepRec = await readRecords('SleepSession', {
       timeRangeFilter: {
@@ -67,21 +76,42 @@ export async function syncFromHealthConnect(): Promise<HealthSyncResult> {
       sleepMin += Math.round((b - a) / 60000);
     }
 
+    let activeMin = 0;
+    try {
+      const exRec = await readRecords('ExerciseSession', {
+        timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: now.toISOString() },
+      });
+      for (const s of exRec.records ?? []) {
+        const a = new Date(s.startTime).getTime();
+        const b = new Date(s.endTime).getTime();
+        activeMin += Math.round((b - a) / 60000);
+      }
+    } catch {
+      activeMin = zone2Est;
+    }
+
     const day: WearableDay = {
       date: todayKey(),
       steps,
       restingHr,
       sleepMin,
-      activeMin: 0,
+      activeMin: activeMin || zone2Est,
       source: 'health_connect',
     };
     await upsertWearable(day);
-    return { ok: true, message: `Synced from Fitbit / Health Connect: ${steps} steps`, data: day };
+
+    const goal = DEFAULT_HEALTH_GOALS.steps;
+    const hit = steps >= goal ? 'Goal met' : `${goal - steps} steps to cuff-style goal`;
+    return {
+      ok: true,
+      message: `Synced: ${steps} steps · ${sleepMin}m sleep · ~${zone2Est}m zone-2 est. ${hit}`,
+      data: day,
+    };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     return {
       ok: false,
-      message: `Health Connect unavailable (${msg}). Enter steps manually in Profile.`,
+      message: `Health Connect unavailable (${msg}). Enter steps manually.`,
     };
   }
 }

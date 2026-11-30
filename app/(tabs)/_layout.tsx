@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router';
 import { Text } from 'react-native';
+import { Fonts } from '@/constants/typography';
 import { HunterTheme } from '@/constants/theme';
 
 function TabIcon({ label }: { label: string }) {
@@ -18,7 +19,7 @@ export default function TabLayout() {
         },
         headerStyle: { backgroundColor: HunterTheme.panel },
         headerTintColor: HunterTheme.text,
-        headerTitleStyle: { fontWeight: '800' },
+        headerTitleStyle: { fontFamily: Fonts.headline, fontSize: 20, letterSpacing: 1 },
       }}>
       <Tabs.Screen
         name="index"
@@ -42,20 +43,19 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="hair"
+        name="arsenal"
         options={{
-          title: 'Hair',
-          tabBarIcon: () => <TabIcon label="🧬" />,
+          title: 'Arsenal',
+          tabBarIcon: () => <TabIcon label="🗡" />,
         }}
       />
       <Tabs.Screen
-        name="profile"
+        name="hunter"
         options={{
-          title: 'Profile',
-          tabBarIcon: () => <TabIcon label="📊" />,
+          title: 'Hunter',
+          tabBarIcon: () => <TabIcon label="🎯" />,
         }}
       />
-      <Tabs.Screen name="two" options={{ href: null }} />
     </Tabs>
   );
 }

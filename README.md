@@ -1,32 +1,45 @@
 # Hunter Rise (personal)
 
-RPG-style fitness tracker inspired by [ARISE SOLO](https://arisesolo.com/) — for personal training on Android (e.g. Galaxy S25) with Fitbit via Health Connect.
+Solo-leveling style **offline** fitness RPG for Android (e.g. Galaxy S25). Optional Fitbit via **Health Connect** — no accounts, no cloud, no runtime network.
 
-- XP, ranks (E→S), daily & weekly quests, streaks
-- Tap-to-log bodyweight training + GPS runs
-- **Hair protocol**: scalp massage, zone-2 cardio, protein & micronutrient checklist (research-informed, not medical advice)
-- **Fitbit** data via **Health Connect** (steps, sleep, heart rate) + manual backup
-- 100% local SQLite — no accounts, no ads, no cloud
+## Five tabs
+
+| Tab | Purpose |
+|---|---|
+| **System** | Rank badge, XP bar, STR/CON/END/INT/STA stats, daily quest board, streak penalties (cosmetic) |
+| **Train** | Category tap-to-log (calisthenics, MMA, cardio, flexibility, gym, hair_support) + GPS runs |
+| **Quests** | Goal-driven daily quests + weekly raids |
+| **Arsenal** | Searchable exercise library, hair-support checklist, **custom gym routines** (SQLite) |
+| **Hunter** | Pick goal (fat loss, muscle, endurance, hair health, MMA, general), HC sync, achievements, export |
+
+Hair/scalp protocol lives in **Arsenal** and **Train → hair_support** — no dedicated Hair tab.
+
+## Goals (local rules engine)
+
+On **Hunter**, choose a goal. `lib/goals.ts` selects daily/weekly quest IDs and Train category emphasis — all on-device, no API.
+
+## Cuff integration
+
+Health sync and default targets borrow read-only patterns from [srineere/cuff](https://github.com/srineere/cuff) (Apache-2.0). See `lib/THIRD_PARTY_CUFF.md`.
+
+## Typography & theme
+
+Bundled **Bebas Neue** headlines + **Montserrat** body via `expo-font`. Dark panels, glow accents, rank colors in `constants/theme.ts`.
 
 ## Install (release APK)
 
-Pre-built APKs are **not** checked into this repo (see `.gitignore`). Either:
+Pre-built APKs are not in git. Use GitHub Actions or build locally.
 
-1. **Build locally** — follow [Build release APK](#build-release-apk-windows) below, then copy `app-release.apk` to your phone, or  
-2. **GitHub Releases** — if a release APK is attached there, download it from the repo’s Releases tab.
+### Download from Actions
 
-On device: allow install from unknown sources if prompted → open **Hunter Rise** → Profile → **Sync Health Connect** → in Fitbit, share Steps / Heart Rate / Sleep to **Health Connect**.
+1. [Actions](https://github.com/veedragon11ai/hunter-rise/actions) → **Build Android APK** → **Run workflow**
+2. Download artifact **hunter-rise-personal** (`app-release.apk`)
 
-### Download APK from GitHub Actions (no local Java needed)
+### Health Connect (optional)
 
-1. Open [Actions](https://github.com/veedragon11ai/hunter-rise/actions) → **Build Android APK** → **Run workflow**.
-2. When the run finishes, download artifact **hunter-rise-personal** (`app-release.apk`) and sideload to your S25.
-
-## Health Connect setup (S25)
-
-1. Install [Health Connect](https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata) if missing.
-2. Fitbit → Account → Health Connect → enable Steps, Heart Rate, Sleep.
-3. Hunter Rise → Profile → grant the same read permissions → Sync.
+1. Install [Health Connect](https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata)
+2. Fitbit → Health Connect → Steps, Heart Rate, Sleep
+3. Hunter → **Sync Health Connect**
 
 ## Develop
 
@@ -34,11 +47,12 @@ On device: allow install from unknown sources if prompted → open **Hunter Rise
 cd hunter-rise
 npm install
 npx expo run:android
+npx tsc --noEmit
 ```
 
 ## Build release APK (Windows)
 
-**Path length:** If the project lives under `OneDrive\...\Desktop\GitHub\...`, CMake may fail with paths longer than 260 characters. Prefer the [GitHub Actions APK](#download-apk-from-github-actions-no-local-java-needed), or clone the repo to a short path such as `C:\dev\hunter-rise`, or run `subst H: .` from the project root and build from `H:\android`.
+Short paths help CMake (`C:\dev\hunter-rise` or `subst`).
 
 ```bash
 npx expo prebuild --platform android
@@ -50,4 +64,4 @@ Output: `android/app/build/outputs/apk/release/app-release.apk`
 
 ## Disclaimer
 
-Hair and training tips are educational. Consult a dermatologist for hair loss treatment. This app is not affiliated with ARISE SOLO or Solo Leveling.
+Hair and training tips are educational. Not medical advice. Not affiliated with ARISE SOLO or Solo Leveling IP.

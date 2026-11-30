@@ -1,15 +1,22 @@
 import * as Location from 'expo-location';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Panel } from '@/components/hunter/Panel';
 import { TapCounter } from '@/components/hunter/TapCounter';
+import { Fonts } from '@/constants/typography';
 import { HunterTheme } from '@/constants/theme';
+import { CATEGORY_LABELS, EXERCISE_CATALOG, type ExerciseCategory } from '@/lib/exercises';
+import { trainingEmphasis } from '@/lib/goals';
 import { logRun } from '@/lib/db';
 import { ensureLocationPermission, haversineM } from '@/lib/runTracker';
 import { usePlayer } from '@/lib/usePlayer';
 
+const CATEGORIES: ExerciseCategory[] = ['calisthenics', 'mma', 'cardio', 'flexibility', 'gym', 'hair_support'];
+
 export default function TrainScreen() {
-  const { today, tapExercise, refresh } = usePlayer();
+  const { today, tapExercise, refresh, goal } = usePlayer();
+  const emphasis = useMemo(() => new Set(trainingEmphasis(goal)), [goal]);
+  const [category, setCategory] = useState<ExerciseCategory>('calisthenics');
   const [mode, setMode] = useState<'gym' | 'run'>('gym');
   const [running, setRunning] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -26,10 +33,12 @@ export default function TrainScreen() {
     };
   }, []);
 
+  const exercises = EXERCISE_CATALOG.filter((e) => e.category === category);
+
   async function startRun() {
     const ok = await ensureLocationPermission();
     if (!ok) {
-      Alert.alert('Location needed', 'Allow location to track outdoor runs on your S25.');
+      Alert.alert('Location needed', 'Allow location to track outdoor runs.');
       return;
     }
     setRunning(true);
@@ -58,7 +67,7 @@ export default function TrainScreen() {
     if (km > 0.05) {
       await logRun(km, elapsed, 'gps');
       await refresh();
-      Alert.alert('Run saved', `${km.toFixed(2)} km · +${Math.round(km * 25)} XP`);
+      Alert.alert('Run saved', `${km.toFixed(2)} km logged`);
     }
   }
 
@@ -80,34 +89,46 @@ export default function TrainScreen() {
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
       <View style={styles.tabs}>
-        <ModeBtn label="Bodyweight" active={mode === 'gym'} onPress={() => setMode('gym')} />
-        <ModeBtn label="Run / Walk" active={mode === 'run'} onPress={() => setMode('run')} />
+        <ModeBtn label="Train" active={mode === 'gym'} onPress={() => setMode('gym')} />
+        <ModeBtn label="Run / GPS" active={mode === 'run'} onPress={() => setMode('run')} />
       </View>
 
       {mode === 'gym' ? (
-        <Panel>
-          <Text style={styles.hint}>Tap-to-log like Arise Solo — each tap grants XP instantly.</Text>
-          <TapCounter label="Push-ups" value={today.pushups ?? 0} goal={50} onAdd={(n) => tapExercise('pushups', n)} />
-          <TapCounter label="Squats" value={today.squats ?? 0} goal={80} onAdd={(n) => tapExercise('squats', n)} />
-          <TapCounter
-            label="Sit-ups"
-            value={today.situps ?? 0}
-            goal={50}
-            onAdd={(n) => tapExercise('situps', n)}
-            increments={[1, 5, 20]}
-          />
-          <TapCounter
-            label="Plank (seconds)"
-            value={today.plank_seconds ?? 0}
-            onAdd={(n) => tapExercise('plank_seconds', n)}
-            increments={[15, 30, 60]}
-          />
-        </Panel>
+        <>
+          <Text style={styles.hint}>Goal focus: {emphasis.size} categories prioritized for your hunter class.</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catScroll}>
+            {CATEGORIES.map((c) => (
+              <TouchableOpacity
+                key={c}
+                style={[
+                  styles.catChip,
+                  category === c && styles.catChipActive,
+                  emphasis.has(c) && styles.catEmphasis,
+                ]}
+                onPress={() => setCategory(c)}>
+                <Text style={[styles.catText, category === c && { color: '#fff' }]}>{CATEGORY_LABELS[c]}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+          <Panel>
+            {exercises.map((e) => (
+              <TapCounter
+                key={e.id}
+                label={e.name}
+                value={today[e.metricKey] ?? 0}
+                goal={e.defaultGoal}
+                onAdd={(n) => tapExercise(e.metricKey, n)}
+                increments={e.defaultIncrements}
+              />
+            ))}
+          </Panel>
+        </>
       ) : (
         <Panel>
           <Text style={styles.runStat}>{km.toFixed(2)} km</Text>
           <Text style={styles.runMeta}>
-            {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')} · pace {pace ? `${pace.toFixed(1)} min/km` : '—'}
+            {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')} · pace{' '}
+            {pace ? `${pace.toFixed(1)} min/km` : '—'}
           </Text>
           <TouchableOpacity
             style={[styles.runBtn, running ? styles.stop : styles.start]}
@@ -153,16 +174,28 @@ const styles = StyleSheet.create({
     borderColor: HunterTheme.panelBorder,
     alignItems: 'center',
   },
-  modeText: { color: HunterTheme.textMuted, fontWeight: '700' },
-  hint: { color: HunterTheme.textMuted, fontSize: 12, marginBottom: 12 },
-  runStat: { color: HunterTheme.text, fontSize: 40, fontWeight: '800', textAlign: 'center' },
-  runMeta: { color: HunterTheme.textMuted, textAlign: 'center', marginBottom: 16 },
+  modeText: { color: HunterTheme.textMuted, fontFamily: Fonts.bodyBold },
+  hint: { color: HunterTheme.textMuted, fontSize: 12, marginBottom: 8, fontFamily: Fonts.body },
+  catScroll: { marginBottom: 10, maxHeight: 44 },
+  catChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: HunterTheme.panelBorder,
+    marginRight: 8,
+  },
+  catChipActive: { backgroundColor: HunterTheme.accentGlow },
+  catEmphasis: { borderColor: HunterTheme.success },
+  catText: { color: HunterTheme.textMuted, fontSize: 12, fontFamily: Fonts.bodyBold },
+  runStat: { color: HunterTheme.text, fontSize: 40, fontFamily: Fonts.headline, textAlign: 'center' },
+  runMeta: { color: HunterTheme.textMuted, textAlign: 'center', marginBottom: 16, fontFamily: Fonts.body },
   runBtn: { padding: 16, borderRadius: 10, alignItems: 'center' },
   start: { backgroundColor: HunterTheme.success },
   stop: { backgroundColor: HunterTheme.danger },
-  runBtnText: { color: '#000', fontWeight: '800', fontSize: 16 },
+  runBtnText: { color: '#000', fontFamily: Fonts.bodyBold, fontSize: 16 },
   secondary: { marginTop: 12, padding: 12, alignItems: 'center' },
-  secondaryText: { color: HunterTheme.accent },
+  secondaryText: { color: HunterTheme.accent, fontFamily: Fonts.bodyBold },
   input: {
     borderWidth: 1,
     borderColor: HunterTheme.panelBorder,
@@ -170,5 +203,6 @@ const styles = StyleSheet.create({
     padding: 10,
     color: HunterTheme.text,
     marginTop: 8,
+    fontFamily: Fonts.body,
   },
 });

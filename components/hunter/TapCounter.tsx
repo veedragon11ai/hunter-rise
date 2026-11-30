@@ -1,4 +1,5 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Fonts } from '@/constants/typography';
 import { HunterTheme } from '@/constants/theme';
 
 export function TapCounter({
@@ -40,8 +41,8 @@ export function TapCounter({
 
 const styles = StyleSheet.create({
   wrap: { marginBottom: 16 },
-  label: { color: HunterTheme.textMuted, fontSize: 13, marginBottom: 4 },
-  value: { color: HunterTheme.text, fontSize: 28, fontWeight: '700', marginBottom: 8 },
+  label: { color: HunterTheme.textMuted, fontSize: 13, fontFamily: Fonts.body, marginBottom: 4 },
+  value: { color: HunterTheme.text, fontSize: 28, fontFamily: Fonts.headline, marginBottom: 8 },
   track: {
     height: 6,
     backgroundColor: '#0d1220',

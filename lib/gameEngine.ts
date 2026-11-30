@@ -1,4 +1,11 @@
+import { EXERCISE_CATALOG } from './exercises';
+
 export type HunterRank = 'E' | 'D' | 'C' | 'B' | 'A' | 'S';
+
+const XP_MULT: Record<string, number> = Object.fromEntries(
+  EXERCISE_CATALOG.map((e) => [e.metricKey, e.xpPerUnit])
+);
+XP_MULT.run_km = 25;
 
 export function xpForLevel(level: number): number {
   return Math.floor(100 * Math.pow(level, 1.35));
@@ -32,16 +39,7 @@ export function rankFromLevel(level: number): HunterRank {
 }
 
 export function xpForReps(exercise: string, reps: number): number {
-  const mult: Record<string, number> = {
-    pushups: 2,
-    situps: 1.5,
-    squats: 2,
-    plank_seconds: 0.15,
-    scalp_massage_min: 8,
-    brisk_walk_min: 3,
-    run_km: 25,
-  };
-  return Math.round((mult[exercise] ?? 1) * reps);
+  return Math.round((XP_MULT[exercise] ?? 1) * reps);
 }
 
 export function todayKey(): string {
@@ -66,4 +64,11 @@ export function streakFromDates(activeDates: Set<string>): number {
     else break;
   }
   return streak;
+}
+
+export function hadTrainingYesterday(activeDates: Set<string>): boolean {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yKey = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+  return activeDates.has(yKey);
 }

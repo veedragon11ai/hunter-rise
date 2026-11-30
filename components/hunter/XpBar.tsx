@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { Fonts } from '@/constants/typography';
 import { HunterTheme } from '@/constants/theme';
 
 export function XpBar({
@@ -33,8 +34,8 @@ export function XpBar({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
-  level: { color: HunterTheme.text, fontSize: 22, fontWeight: '800', letterSpacing: 1 },
-  rank: { fontSize: 14, fontWeight: '700', alignSelf: 'flex-end' },
+  level: { color: HunterTheme.text, fontSize: 24, fontFamily: Fonts.headline, letterSpacing: 1 },
+  rank: { fontSize: 14, fontFamily: Fonts.bodyBold, alignSelf: 'flex-end' },
   track: {
     height: 10,
     backgroundColor: '#0d1220',
@@ -46,6 +47,9 @@ const styles = StyleSheet.create({
   fill: {
     height: '100%',
     backgroundColor: HunterTheme.xp,
+    shadowColor: HunterTheme.xp,
+    shadowOpacity: 0.9,
+    shadowRadius: 6,
   },
   caption: { color: HunterTheme.textMuted, fontSize: 12, marginTop: 4 },
 });

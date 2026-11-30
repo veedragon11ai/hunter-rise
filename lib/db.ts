@@ -67,6 +67,24 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
       date TEXT NOT NULL,
       uri TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS gym_routines (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS gym_routine_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      routine_id INTEGER NOT NULL,
+      exercise_name TEXT NOT NULL,
+      sets INTEGER NOT NULL DEFAULT 3,
+      reps INTEGER NOT NULL DEFAULT 10,
+      weight_kg REAL,
+      FOREIGN KEY (routine_id) REFERENCES gym_routines(id) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS achievements_unlocked (
+      achievement_id TEXT PRIMARY KEY,
+      unlocked_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
   const row = await db.getFirstAsync<{ value: string }>(
     `SELECT value FROM meta WHERE key = 'total_xp'`
@@ -74,7 +92,140 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!row) {
     await db.runAsync(`INSERT INTO meta (key, value) VALUES ('total_xp', '0')`);
   }
+  if (!(await getMeta('hunter_goal'))) {
+    await setMeta('hunter_goal', 'general_hunter');
+  }
   return db;
+}
+
+export async function getMeta(key: string): Promise<string | null> {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{ value: string }>(`SELECT value FROM meta WHERE key = ?`, key);
+  return row?.value ?? null;
+}
+
+export async function setMeta(key: string, value: string): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(
+    `INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    key,
+    value
+  );
+}
+
+export type GymRoutine = { id: number; name: string };
+export type GymRoutineItem = {
+  id: number;
+  routine_id: number;
+  exercise_name: string;
+  sets: number;
+  reps: number;
+  weight_kg: number | null;
+};
+
+export async function listGymRoutines(): Promise<GymRoutine[]> {
+  const database = await getDb();
+  return database.getAllAsync(`SELECT id, name FROM gym_routines ORDER BY id DESC`);
+}
+
+export async function createGymRoutine(
+  name: string,
+  items: { exercise_name: string; sets: number; reps: number; weight_kg: number | null }[]
+): Promise<number> {
+  const database = await getDb();
+  const res = await database.runAsync(`INSERT INTO gym_routines (name) VALUES (?)`, name);
+  const routineId = res.lastInsertRowId;
+  for (const it of items) {
+    await database.runAsync(
+      `INSERT INTO gym_routine_items (routine_id, exercise_name, sets, reps, weight_kg) VALUES (?, ?, ?, ?, ?)`,
+      routineId,
+      it.exercise_name,
+      it.sets,
+      it.reps,
+      it.weight_kg
+    );
+  }
+  return routineId;
+}
+
+export async function getRoutineItems(routineId: number): Promise<GymRoutineItem[]> {
+  const database = await getDb();
+  return database.getAllAsync(
+    `SELECT id, routine_id, exercise_name, sets, reps, weight_kg FROM gym_routine_items WHERE routine_id = ? ORDER BY id`,
+    routineId
+  );
+}
+
+export async function deleteGymRoutine(id: number): Promise<void> {
+  const database = await getDb();
+  await database.runAsync(`DELETE FROM gym_routine_items WHERE routine_id = ?`, id);
+  await database.runAsync(`DELETE FROM gym_routines WHERE id = ?`, id);
+}
+
+export async function sumExerciseWeek(metric: string): Promise<number> {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{ total: number }>(
+    `SELECT COALESCE(SUM(amount), 0) as total FROM exercise_log
+     WHERE exercise = ? AND date >= date('now', '-7 days')`,
+    metric
+  );
+  return row?.total ?? 0;
+}
+
+export async function repVolumeWeek(): Promise<number> {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{ total: number }>(
+    `SELECT COALESCE(SUM(amount), 0) as total FROM exercise_log
+     WHERE date >= date('now', '-7 days')
+     AND exercise NOT LIKE '%_min' AND exercise NOT IN ('run_km')`
+  );
+  return row?.total ?? 0;
+}
+
+export async function stepsWeek(): Promise<number> {
+  const database = await getDb();
+  const row = await database.getFirstAsync<{ total: number }>(
+    `SELECT COALESCE(SUM(steps), 0) as total FROM wearable WHERE date >= date('now', '-7 days')`
+  );
+  return row?.total ?? 0;
+}
+
+export async function gymDaysWeek(): Promise<number> {
+  const database = await getDb();
+  const rows = await database.getAllAsync<{ date: string }>(
+    `SELECT DISTINCT date FROM exercise_log WHERE date >= date('now', '-7 days')
+     AND (exercise LIKE '%_sets' OR exercise IN ('bench_sets','deadlift_sets'))`
+  );
+  return rows.length;
+}
+
+export async function unlockAchievement(id: string): Promise<void> {
+  const database = await getDb();
+  try {
+    await database.runAsync(`INSERT INTO achievements_unlocked (achievement_id) VALUES (?)`, id);
+  } catch {
+    /* already */
+  }
+}
+
+export async function getUnlockedAchievements(): Promise<string[]> {
+  const database = await getDb();
+  const rows = await database.getAllAsync<{ achievement_id: string }>(
+    `SELECT achievement_id FROM achievements_unlocked`
+  );
+  return rows.map((r) => r.achievement_id);
+}
+
+export async function exportLocalSnapshot(): Promise<string> {
+  const database = await getDb();
+  const meta = await database.getAllAsync(`SELECT key, value FROM meta`);
+  const logs = await database.getAllAsync(
+    `SELECT date, exercise, amount FROM exercise_log ORDER BY date DESC LIMIT 500`
+  );
+  const runs = await database.getAllAsync(
+    `SELECT date, distance_km, duration_sec FROM runs ORDER BY date DESC LIMIT 100`
+  );
+  return JSON.stringify({ meta, logs, runs, exportedAt: new Date().toISOString() }, null, 2);
 }
 
 export async function getTotalXp(): Promise<number> {
